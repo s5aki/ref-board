@@ -114,6 +114,13 @@
   #linkPop input:focus{border-color:var(--muted)}
   #linkPop .hint{font-size:12px;font-weight:400;color:var(--muted);margin:8px 2px 0}
 
+  #syncPop{position:absolute;right:10px;top:58px;z-index:8;width:min(360px,calc(100vw - 20px));background:var(--surface);
+    border:1px solid var(--line);border-radius:12px;padding:12px;box-shadow:var(--shadow);font-size:13px}
+  #syncPop .st{font-weight:600;margin-bottom:8px}
+  #syncPop .row{display:flex;gap:6px;flex-wrap:wrap}
+  #syncPop .hint{font-size:12px;font-weight:400;color:var(--muted);margin:8px 2px 0}
+  #syncBtn.ok::after,#syncBtn.err::after,#syncBtn.busy::after{content:"";width:7px;height:7px;border-radius:50%;margin-left:2px;background:#3a9d5d}
+  #syncBtn.err::after{background:#d4533b}#syncBtn.busy::after{background:#c9a227}
   #viewer{position:fixed;inset:0;z-index:20;background:rgba(10,10,12,.94);display:none;place-items:center;padding:16px;cursor:zoom-out}
   #viewer.show{display:grid}
   #viewer img{max-width:100%;max-height:100%;object-fit:contain}
@@ -137,6 +144,9 @@
     <button class="btn" id="linkBtn" title="Add from link">
       <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M10 14a5 5 0 0 0 7 0l3-3a5 5 0 0 0-7-7l-1 1"/><path d="M14 10a5 5 0 0 0-7 0l-3 3a5 5 0 0 0 7 7l1-1"/></svg>
       <span class="lbl">Link</span></button>
+    <button class="btn" id="syncBtn" title="Sync devices" hidden>
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M20 12a8 8 0 0 0-14-5.3L4 9"/><path d="M4 4v5h5"/><path d="M4 12a8 8 0 0 0 14 5.3L20 15"/><path d="M20 20v-5h-5"/></svg>
+      <span class="lbl" id="syncLbl">Sync</span></button>
     <span class="sep"></span>
     <button class="btn primary" id="addBtn" title="Add photos">
       <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg>
@@ -151,6 +161,12 @@
     <button class="btn primary" type="submit">Add</button>
   </form>
   <div class="hint">You can also paste a copied image here.</div>
+</div>
+
+<div id="syncPop" hidden>
+  <div class="st" id="syncSt"></div>
+  <div class="row" id="syncRow"></div>
+  <div class="hint" id="syncHint"></div>
 </div>
 
 <main id="stage">
@@ -221,6 +237,14 @@
       allItems: () => tx('items', 'readonly', s => s.getAll()),
       putBlob: (id, b) => tx('blobs', 'readwrite', s => s.put(b, id)),
       getBlob: id => tx('blobs', 'readonly', s => s.get(id)),
+      delBlob: id => tx('blobs', 'readwrite', s => s.delete(id)),
+      getItem: id => tx('items', 'readonly', s => s.get(id)),
+      // read-modify-write in ONE transaction; fn returns the new record, or null to delete it
+      update: (id, fn) => open().then(d => new Promise((res, rej) => {
+        const t = d.transaction('items', 'readwrite'), st = t.objectStore('items'), g = st.get(id);
+        g.onsuccess = () => { const v = g.result; if (v) { const n = fn(v); if (n === null) st.delete(id); else if (n) st.put(n); } };
+        t.oncomplete = () => res(); t.onerror = () => rej(t.error); t.onabort = () => rej(t.error);
+      })),
     };
   })();
   let deviceStore = false;
@@ -228,7 +252,8 @@
     $('linkIn').placeholder = 'Paste a Pinterest or image link…';
     document.querySelector('#linkPop .hint').textContent = 'Tip: copy a link, then press Ctrl/⌘ + V, or press and hold the board.';
   }
-  const persist = list => { if (deviceStore) list.forEach(it => idb.putItem(it).catch(() => {})); };
+  const touch = it => { it.u = Math.max(Date.now(), (it.u || 0) + 1); it.dirty = 1; };
+  const persist = list => { if (deviceStore) { list.forEach(it => { if (!it) return; touch(it); idb.putItem(it).catch(() => {}); }); kick(); } };
 
   let db = null, assets = null, col = null;
   let mode = 'loading';              // loading | cloud | readonly | local
@@ -496,9 +521,9 @@
           batch.push(it);
           await ref.set(rec);
         } else {
-          it = Object.assign({ id: 'l' + Date.now() + Math.random().toString(36).slice(2, 6), url: URL.createObjectURL(blob) }, rec);
-          items.push(it); batch.push(it); render();
-          if (deviceStore) { try { await idb.putBlob(it.id, blob); await idb.putItem(it); } catch (e) {} }
+          it = Object.assign({ id: 'l' + Date.now().toString(36) + Math.random().toString(36).slice(2, 8), url: URL.createObjectURL(blob) }, rec);
+          touch(it); items.push(it); batch.push(it); render();
+          if (deviceStore) { try { await idb.putBlob(it.id, blob); await idb.putItem(it); kick(); } catch (e) {} }
         }
         last = rc; added.push(clone(it));
         if (!target) target = it;
@@ -518,7 +543,9 @@
   $('fileIn').onchange = e => { const files = [...e.target.files]; e.target.value = ''; addFiles(files); };
 
   // Ctrl/⌘ + V: images go straight in; a URL is detected automatically.
+  let pasteSeen = 0;
   document.addEventListener('paste', e => {
+    pasteSeen = Date.now();
     const cd = e.clipboardData; if (!cd) return;
     const files = [...cd.items].filter(i => i.kind === 'file' && i.type.startsWith('image/')).map(i => i.getAsFile()).filter(Boolean);
     if (files.length) { e.preventDefault(); closeLink(); addFiles(files); return; }
@@ -645,13 +672,16 @@
   async function removeRecs(recs) {
     const ids = new Set(recs.map(r => r.id));
     if (mode === 'cloud') await Promise.all(recs.map(r => col.doc(r.id).delete()));
-    else { items = items.filter(x => !ids.has(x.id)); if (deviceStore) recs.forEach(r => idb.delItem(r.id).catch(() => {})); }
+    else {
+      items = items.filter(x => !ids.has(x.id));
+      if (deviceStore) { recs.forEach(r => (boardKey ? idb.putItem({ id: r.id, del: 1, u: Math.max(Date.now(), (r.u || 0) + 1), dirty: 1 }) : idb.delItem(r.id)).catch(() => {})); kick(); }
+    }
     selected = selected.filter(id => !ids.has(id)); render();
   }
   async function insertRecs(recs) {
     if (mode === 'cloud') {
       await Promise.all(recs.map(r => { const d = clone(r); delete d.id; delete d.url; return col.doc(r.id).set(d); }));
-    } else { recs.forEach(r => { if (!byId(r.id)) items.push(clone(r)); }); persist(recs); }
+    } else { recs.forEach(r => { if (!byId(r.id)) items.push(clone(r)); }); persist(recs.map(r => byId(r.id))); }
     render();
   }
   async function runHist(h, isUndo) {
@@ -951,6 +981,11 @@
     if (e.key === 'Escape') { $('viewer').classList.remove('show'); closeLink(); clearAll(); return; }
     if (typing) return;
     const mod = e.ctrlKey || e.metaKey, k = (e.key || '').toLowerCase();
+    if (mod && !e.altKey && k === 'v' && !e.shiftKey) {
+      // Fallback: if the browser sends no paste event, read the clipboard directly.
+      const t = Date.now();
+      setTimeout(() => { if (pasteSeen < t) pasteFromClipboard(false); }, 250);
+    }
     if (mod && !e.altKey) {
       if (k === 'a') { e.preventDefault(); setSelection(placed().map(it => it.id)); }
       else if (k === 'z' && e.shiftKey) { e.preventDefault(); redo(); }
@@ -996,6 +1031,148 @@
     await saveRects(old);
   }
 
+
+  /* ---------- sync between devices ---------- */
+  const SYNC_FN = 'https://vhkmzlgdcbwmgjrhvrsn.supabase.co/functions/v1/board-sync';
+  const IMG_BASE = 'https://vhkmzlgdcbwmgjrhvrsn.supabase.co/storage/v1/object/public/refboard/';
+  const DATA_KEYS = ['w', 'h', 'x', 'y', 'dw', 'dh', 'z', 'order', 'added', 'link', 'note'];
+  let pendingJoin = '', boardKey = '', cursor = 0, syncing = false, syncAgain = false, syncTimer = null, syncState = 'off', lastSync = 0;
+  try { boardKey = localStorage.getItem('rb_key') || ''; cursor = +localStorage.getItem('rb_cur') || 0; } catch (e) {}
+  const saveCur = () => { try { localStorage.setItem('rb_cur', String(cursor)); } catch (e) {} };
+  const newKey = () => { const a = new Uint8Array(24); crypto.getRandomValues(a); return [...a].map(b => 'abcdefghijklmnopqrstuvwxyz0123456789'[b % 36]).join(''); };
+  function setSync(st) {
+    syncState = st; const b = $('syncBtn');
+    b.classList.remove('ok', 'err', 'busy');
+    if (boardKey && st !== 'off') b.classList.add(st);
+    if (st === 'ok') lastSync = Date.now();
+    renderSyncPop();
+  }
+  function kick(ms = 700) { if (!boardKey || !deviceStore) return; clearTimeout(syncTimer); syncTimer = setTimeout(runSync, ms); }
+  async function api(body) {
+    const r = await fetch(SYNC_FN, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(Object.assign({ board: boardKey }, body)) });
+    if (!r.ok) throw new Error('sync http ' + r.status);
+    return r.json();
+  }
+  async function runSync() {
+    if (!boardKey || !deviceStore) return;
+    if (syncing) { syncAgain = true; return; }
+    syncing = true; setSync('busy');
+    try { await syncOnce(); setSync('ok'); }
+    catch (e) { console.warn(e); setSync('err'); }
+    syncing = false;
+    if (syncAgain) { syncAgain = false; kick(300); }
+  }
+  async function syncOnce() {
+    // 1) push local changes (new images upload first, then the small record)
+    const recs = ((await idb.allItems()) || []).filter(r => r.dirty);
+    const batch = [];
+    for (const r of recs) {
+      if (r.del) { batch.push({ id: r.id, deleted: true, u: r.u }); continue; }
+      let img = r.img;
+      if (!img) {
+        const b = await idb.getBlob(r.id).catch(() => null);
+        if (!b) continue;
+        const up = await fetch(SYNC_FN + '?op=upload&board=' + boardKey + '&id=' + encodeURIComponent(r.id), { method: 'POST', headers: { 'content-type': b.type || 'image/jpeg' }, body: b });
+        if (!up.ok) throw new Error('upload http ' + up.status);
+        img = (await up.json()).img;
+        const m = byId(r.id); if (m) m.img = img;
+      }
+      const data = {}; DATA_KEYS.forEach(k => { if (r[k] !== undefined) data[k] = r[k]; });
+      batch.push({ id: r.id, img, data, u: r.u });
+    }
+    for (let i = 0; i < batch.length; i += 100) await api({ op: 'push', items: batch.slice(i, i + 100) });
+    for (const b of batch) {
+      await idb.update(b.id, v => {
+        if (v.u === b.u) { if (v.del) return null; v.dirty = 0; }
+        if (b.img && !v.del) v.img = b.img;
+        return v;
+      });
+    }
+    // 2) pull what changed elsewhere (idempotent: same or older versions are skipped)
+    const res = await api({ op: 'pull', since: Math.max(0, cursor - 5000) });
+    let maxSrv = cursor, changed = false, ok = true;
+    for (const row of res.rows || []) {
+      const local = await idb.getItem(row.id);
+      if (local && (local.u || 0) >= row.updated_at) { maxSrv = Math.max(maxSrv, row.srv); continue; }
+      if (row.deleted) {
+        if (local) { await idb.delItem(row.id); await idb.delBlob(row.id).catch(() => {}); }
+        const m = byId(row.id);
+        if (m) { if (m.url && m.url.startsWith('blob:')) URL.revokeObjectURL(m.url); items = items.filter(x => x.id !== row.id); selected = selected.filter(id => id !== row.id); changed = true; }
+        maxSrv = Math.max(maxSrv, row.srv); continue;
+      }
+      let blob = await idb.getBlob(row.id).catch(() => null);
+      if (!blob) {
+        try {
+          const r = await fetch(IMG_BASE + row.img);
+          if (!r.ok) throw new Error('img http ' + r.status);
+          blob = await r.blob(); await idb.putBlob(row.id, blob);
+        } catch (e) { console.warn(e); ok = false; continue; }
+      }
+      const rec = Object.assign({ id: row.id }, row.data, { img: row.img, u: row.updated_at, dirty: 0 });
+      await idb.putItem(rec);
+      const m = byId(row.id);
+      if (m) {
+        const moving = gesture && gesture.ids && gesture.ids.includes(row.id);
+        Object.keys(rec).forEach(k => { if (!moving || !['x', 'y', 'dw', 'dh', 'z'].includes(k)) m[k] = rec[k]; });
+      } else items.push(Object.assign(rec, { url: URL.createObjectURL(blob) }));
+      changed = true; maxSrv = Math.max(maxSrv, row.srv);
+    }
+    if (ok && maxSrv > cursor) { cursor = maxSrv; saveCur(); }
+    if (changed) { const first = !didFit && placed().length; render(); if (first) { didFit = true; fitView(); } }
+  }
+  async function enableSync(key) {
+    boardKey = key; cursor = 0;
+    try { localStorage.setItem('rb_key', key); } catch (e) {}
+    saveCur();
+    // everything already on this device goes up once
+    for (const r of (await idb.allItems()) || []) await idb.update(r.id, v => { v.dirty = 1; if (!v.u) v.u = Date.now(); return v; });
+    items.forEach(it => { it.dirty = 1; if (!it.u) it.u = Date.now(); });
+    startSync(); runSync();
+  }
+  function disableSync() {
+    boardKey = ''; cursor = 0; try { localStorage.removeItem('rb_key'); localStorage.removeItem('rb_cur'); } catch (e) {}
+    clearTimeout(syncTimer); setSync('off'); closeSync();
+    toast('Sync stopped on this device. Images stay here.');
+  }
+  let syncStarted = false;
+  function startSync() {
+    $('syncBtn').hidden = false; renderSyncPop();
+    if (!boardKey || syncStarted) return;
+    syncStarted = true;
+    setInterval(() => { if (!document.hidden) kick(0); }, 6000);
+    document.addEventListener('visibilitychange', () => { if (!document.hidden) kick(0); });
+    window.addEventListener('online', () => kick(0));
+    window.addEventListener('focus', () => kick(0));
+    kick(0);
+  }
+  function syncLink() { return location.origin + location.pathname + '#key=' + boardKey; }
+  function closeSync() { $('syncPop').hidden = true; $('syncBtn').classList.remove('open'); }
+  function renderSyncPop() {
+    const st = $('syncSt'), row = $('syncRow'), hint = $('syncHint'); if (!st) return;
+    row.innerHTML = '';
+    const add = (label, fn, primary) => { const b = document.createElement('button'); b.className = 'btn' + (primary ? ' primary' : ''); b.textContent = label; b.onclick = fn; row.appendChild(b); };
+    if (!boardKey) {
+      st.textContent = 'Sync is off';
+      hint.textContent = 'Turn it on to keep this board identical on your phone and iPad.';
+      add('Turn on sync', () => enableSync(newKey()), true);
+    } else {
+      st.textContent = syncState === 'err' ? 'Can’t reach the server. Will retry.' : syncState === 'busy' ? 'Syncing…' : 'Synced';
+      hint.textContent = 'On your other device, open the link below once. It joins this same board. Keep the link private: anyone with it can edit this board.';
+      add('Copy link', async () => {
+        try { await navigator.clipboard.writeText(syncLink()); toast('Link copied'); } catch (e) { prompt('Copy this link:', syncLink()); }
+      }, true);
+      add('Sync now', () => runSync());
+      add('Stop', () => { if (confirm('Stop syncing on this device? Images stay here.')) disableSync(); });
+    }
+  }
+  $('syncBtn').onclick = () => { const p = $('syncPop'); if (!p.hidden) { closeSync(); return; } closeLink(); renderSyncPop(); p.hidden = false; };
+  document.addEventListener('pointerdown', e => { if (!$('syncPop').hidden && !e.target.closest('#syncPop') && !e.target.closest('#syncBtn')) closeSync(); });
+  // magic link: #key=... joins that board
+  (() => {
+    const m = /[#&]key=([A-Za-z0-9_-]{24,64})/.exec(location.hash || '');
+    if (m) { try { history.replaceState(null, '', location.pathname + location.search); } catch (e) {} pendingJoin = m[1]; }
+  })();
+
   /* ---------- data ---------- */
   async function goLocal(msg) {
     mode = 'local';
@@ -1004,12 +1181,14 @@
       deviceStore = true;
       const loaded = [];
       for (const r of recs || []) {
+        if (r.del) continue;
         const b = await idb.getBlob(r.id).catch(() => null);
         if (b) loaded.push(Object.assign({}, r, { url: URL.createObjectURL(b) }));
       }
       items = loaded; msg = '';
     } catch (e) { deviceStore = false; }
     showBanner(msg); render(); fitView();
+    if (deviceStore) { if (pendingJoin && pendingJoin !== boardKey) { const k = pendingJoin; pendingJoin = ''; await enableSync(k); toast('Joined the synced board'); } else startSync(); }
   }
 
   async function init() {
