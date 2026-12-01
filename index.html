@@ -121,6 +121,33 @@
   #syncPop .hint{font-size:12px;font-weight:400;color:var(--muted);margin:8px 2px 0}
   #syncBtn.ok::after,#syncBtn.err::after,#syncBtn.busy::after{content:"";width:7px;height:7px;border-radius:50%;margin-left:2px;background:#3a9d5d}
   #syncBtn.err::after{background:#d4533b}#syncBtn.busy::after{background:#c9a227}
+  #music{position:fixed;left:10px;top:58px;z-index:9;width:min(340px,calc(100vw - 20px));max-height:calc(100vh - 130px);
+    display:flex;flex-direction:column;gap:8px;background:var(--surface);border:1px solid var(--line);border-radius:12px;
+    padding:10px;box-shadow:var(--shadow);font-size:13px}
+  #music[hidden]{display:none}
+  #music .mhead{display:flex;align-items:center;gap:2px;min-width:0}
+  #music .mhead b{flex:1;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-weight:600;padding-left:2px}
+  #music .mhead .btn,#music .mctl .btn{width:30px;height:30px}
+  #music .mvid{aspect-ratio:16/9;border-radius:8px;overflow:hidden;background:#000;flex:none}
+  #music .mvid iframe,#music .mvid > div{width:100%;height:100%;display:block;border:0}
+  #music .mctl{display:flex;justify-content:center;gap:6px}
+  #mForm{display:flex;gap:6px}
+  #mIn{flex:1;min-width:0;height:var(--h);font:inherit;font-size:16px;color:var(--ink);background:var(--bg);border:1px solid var(--line);
+    border-radius:var(--r);padding:0 10px;outline:none;-webkit-appearance:none}
+  #mIn:focus{border-color:var(--muted)}
+  #mRes{overflow:auto;min-height:0;flex:1;-webkit-overflow-scrolling:touch;margin:0 -4px}
+  #mRes .mhint{color:var(--muted);font-size:12px;padding:2px 6px}
+  .mr{display:flex;gap:9px;padding:5px 4px;border-radius:8px;cursor:pointer;align-items:center}
+  .mr:hover{background:var(--hover)}
+  .mr img{width:96px;height:54px;object-fit:cover;border-radius:6px;flex:none;background:var(--hover)}
+  .mr .t{font-weight:500;line-height:1.3;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+  .mr .c{color:var(--muted);font-size:11.5px;margin-top:2px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .mr > div{min-width:0}
+  #music.mini{display:grid;grid-template-columns:96px 1fr;grid-template-areas:"vid head" "vid ctl";width:min(300px,calc(100vw - 20px));gap:4px 10px;padding:8px}
+  #music.mini .mvid{grid-area:vid;align-self:center}
+  #music.mini .mhead{grid-area:head}
+  #music.mini .mctl{grid-area:ctl;justify-content:flex-start}
+  #music.mini #mForm,#music.mini #mRes{display:none}
   #viewer{position:fixed;inset:0;z-index:20;background:rgba(10,10,12,.94);display:none;place-items:center;padding:16px;cursor:zoom-out}
   #viewer.show{display:grid}
   #viewer img{max-width:100%;max-height:100%;object-fit:contain}
@@ -144,6 +171,9 @@
     <button class="btn" id="linkBtn" title="Add from link">
       <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M10 14a5 5 0 0 0 7 0l3-3a5 5 0 0 0-7-7l-1 1"/><path d="M14 10a5 5 0 0 0-7 0l-3 3a5 5 0 0 0 7 7l1-1"/></svg>
       <span class="lbl">Link</span></button>
+    <button class="btn" id="musicBtn" title="Music">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M9 18V5l11-2v13"/><circle cx="6" cy="18" r="3"/><circle cx="17" cy="16" r="3"/></svg>
+      <span class="lbl">Music</span></button>
     <button class="btn" id="syncBtn" title="Sync devices" hidden>
       <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M20 12a8 8 0 0 0-14-5.3L4 9"/><path d="M4 4v5h5"/><path d="M4 12a8 8 0 0 0 14 5.3L20 15"/><path d="M20 20v-5h-5"/></svg>
       <span class="lbl" id="syncLbl">Sync</span></button>
@@ -167,6 +197,20 @@
   <div class="st" id="syncSt"></div>
   <div class="row" id="syncRow"></div>
   <div class="hint" id="syncHint"></div>
+</div>
+
+<div id="music" hidden>
+  <div class="mhead"><b id="mTitle">Music</b>
+    <button class="btn icon" id="mMin" title="Minimize"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M6 12h12"/></svg></button>
+    <button class="btn icon" id="mClose" title="Close"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M6 6l12 12M18 6L6 18"/></svg></button></div>
+  <div class="mvid"><div id="ytPlayer"></div></div>
+  <div class="mctl">
+    <button class="btn icon" id="mPrev" title="Previous"><svg viewBox="0 0 24 24" fill="currentColor"><path d="M6 5h2v14H6zM20 5v14l-10-7z"/></svg></button>
+    <button class="btn icon" id="mPlay" title="Play/Pause"><svg id="mPlayIc" viewBox="0 0 24 24" fill="currentColor"><path d="M7 5v14l12-7z"/></svg></button>
+    <button class="btn icon" id="mNext" title="Next"><svg viewBox="0 0 24 24" fill="currentColor"><path d="M16 5h2v14h-2zM4 5v14l10-7z"/></svg></button>
+  </div>
+  <form id="mForm"><input id="mIn" type="search" placeholder="Search YouTube or paste a link" autocomplete="off" autocapitalize="off" spellcheck="false" enterkeyhint="search"><button class="btn primary" type="submit">Search</button></form>
+  <div id="mRes"><div class="mhint">Search a song, or paste a YouTube video, playlist or Mix link. Playing a song continues with a Mix of similar songs.</div></div>
 </div>
 
 <main id="stage">
@@ -1037,6 +1081,90 @@
     await saveRects(old);
   }
 
+
+
+  /* ---------- music (YouTube) ---------- */
+  const YT_FN = 'https://vhkmzlgdcbwmgjrhvrsn.supabase.co/functions/v1/yt-search';
+  let ytPlayer = null, ytReady = null, mixFallback = '';
+  function loadYT() {
+    if (ytReady) return ytReady;
+    ytReady = new Promise(res => {
+      window.onYouTubeIframeAPIReady = () => {
+        ytPlayer = new YT.Player('ytPlayer', {
+          width: '100%', height: '100%',
+          playerVars: { playsinline: 1, rel: 0, modestbranding: 1 },
+          events: { onReady: () => res(ytPlayer), onStateChange: ytState, onError: ytError },
+        });
+      };
+      const sc = document.createElement('script'); sc.src = 'https://www.youtube.com/iframe_api'; document.head.appendChild(sc);
+    });
+    return ytReady;
+  }
+  function ytState(e) {
+    const playing = e.data === 1 || e.data === 3;
+    $('mPlayIc').innerHTML = playing ? '<path d="M7 5h4v14H7zM13 5h4v14h-4z"/>' : '<path d="M7 5v14l12-7z"/>';
+    if (e.data === 1) mixFallback = '';
+    try { const d = ytPlayer.getVideoData(); if (d && d.title) $('mTitle').textContent = d.title; } catch (_) {}
+  }
+  function ytError(e) {
+    if (mixFallback) { const id = mixFallback; mixFallback = ''; ytPlayer.loadVideoById(id); return; }   // Mix not available: play the song alone
+    toast(e.data === 101 || e.data === 150 ? 'This one can’t play outside YouTube. Skipping.' : 'Can’t play this. Skipping.');
+    try { ytPlayer.nextVideo(); } catch (_) {}
+  }
+  async function playVideo(id) {
+    const p = await loadYT(); mixFallback = id;
+    p.loadPlaylist({ list: 'RD' + id, listType: 'playlist', index: 0 });   // song + YouTube's Mix of similar songs
+  }
+  async function playList(list, v) {
+    const p = await loadYT(); mixFallback = '';
+    p.loadPlaylist({ list, listType: 'playlist', index: 0 });
+  }
+  function ytLink(text) {
+    let u; try { u = new URL(/^https?:/i.test(text) ? text : 'https://' + text); } catch (_) { return null; }
+    if (!/(^|\.)youtube\.com$|(^|\.)youtu\.be$/i.test(u.hostname)) return null;
+    const list = u.searchParams.get('list');
+    let v = u.searchParams.get('v');
+    if (!v && /youtu\.be$/i.test(u.hostname)) v = u.pathname.slice(1);
+    if (!v) { const m = u.pathname.match(/\/(shorts|embed|live)\/([\w-]{6,})/); if (m) v = m[2]; }
+    if (list) return { list, v };
+    if (v) return { v };
+    return null;
+  }
+  function esc(t) { return String(t || '').replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c])); }
+  async function musicSearch(q) {
+    const box = $('mRes'); box.innerHTML = '<div class="mhint">Searching…</div>';
+    try {
+      const r = await fetch(YT_FN + '?q=' + encodeURIComponent(q)); const j = await r.json();
+      if (!j.items || !j.items.length) { box.innerHTML = '<div class="mhint">No results.</div>'; return; }
+      box.innerHTML = '';
+      j.items.forEach(it => {
+        const row = document.createElement('div'); row.className = 'mr';
+        const thumb = it.kind === 'video' ? 'https://i.ytimg.com/vi/' + it.id + '/mqdefault.jpg' : '';
+        row.innerHTML = (thumb ? '<img loading="lazy" src="' + thumb + '" alt="">' : '<img alt="">') +
+          '<div><div class="t">' + esc(it.title) + '</div><div class="c">' + esc([it.kind === 'playlist' ? 'Playlist' : '', it.channel, it.length].filter(Boolean).join(' · ')) + '</div></div>';
+        row.onclick = () => { $('mTitle').textContent = it.title; it.kind === 'playlist' ? playList(it.id) : playVideo(it.id); };
+        box.appendChild(row);
+      });
+      box.scrollTop = 0;
+    } catch (e) { box.innerHTML = '<div class="mhint">Search failed. Check your connection.</div>'; }
+  }
+  $('mForm').onsubmit = e => {
+    e.preventDefault();
+    const q = $('mIn').value.trim(); if (!q) return;
+    const l = ytLink(q);
+    if (l) { l.list ? playList(l.list, l.v) : playVideo(l.v); $('mIn').value = ''; $('mIn').blur(); return; }
+    $('mIn').blur(); musicSearch(q);
+  };
+  $('musicBtn').onclick = () => {
+    const m = $('music');
+    if (m.hidden) { m.hidden = false; m.classList.remove('mini'); $('musicBtn').classList.add('on'); loadYT(); }
+    else m.classList.toggle('mini');
+  };
+  $('mMin').onclick = () => $('music').classList.toggle('mini');
+  $('mClose').onclick = () => { try { ytPlayer && ytPlayer.pauseVideo(); } catch (_) {} $('music').hidden = true; $('musicBtn').classList.remove('on'); };
+  $('mPlay').onclick = async () => { const p = await loadYT(); const st = p.getPlayerState(); st === 1 || st === 3 ? p.pauseVideo() : p.playVideo(); };
+  $('mPrev').onclick = () => { try { ytPlayer.previousVideo(); } catch (_) {} };
+  $('mNext').onclick = () => { try { ytPlayer.nextVideo(); } catch (_) {} };
 
   /* ---------- sync between devices ---------- */
   const SYNC_FN = 'https://vhkmzlgdcbwmgjrhvrsn.supabase.co/functions/v1/board-sync';
