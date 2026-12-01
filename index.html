@@ -59,8 +59,8 @@
     user-select:none;-webkit-user-select:none;-webkit-touch-callout:none;
     background-image:radial-gradient(var(--dot) 1px,transparent 1.2px);background-size:24px 24px}
   #stage.panning{cursor:grabbing}
-  #world{position:absolute;left:0;top:0;transform-origin:0 0;will-change:transform}
-  .tile{position:absolute;cursor:grab;background:var(--hover);border-radius:2px;overflow:hidden;
+  #world{position:absolute;left:0;top:0}
+  .tile{position:absolute;cursor:grab;background:var(--hover);overflow:hidden;
     box-shadow:0 0 0 1px rgba(0,0,0,.04);-webkit-touch-callout:none}
   .tile img{width:100%;height:100%;object-fit:cover;display:block;user-select:none;-webkit-user-select:none;
     -webkit-user-drag:none;pointer-events:none;-webkit-touch-callout:none}
@@ -163,7 +163,7 @@
   <div id="empty" hidden><div>
     <div class="ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="18" height="18" rx="3"/><circle cx="9" cy="9" r="1.8"/><path d="M21 15l-5-5L5 21"/></svg></div>
     <div class="big">Your board is empty</div>
-    <div class="sub">Add photos or paste a copied image. New images arrange themselves into a compact layout.</div>
+    <div class="sub">Add photos, or paste a copied image or link: Ctrl/⌘ + V, or press and hold on the board.</div>
     <button class="btn primary" id="emptyAdd">Add photos</button>
   </div></div>
   <div id="dropHint">Drop images to add them</div>
@@ -226,7 +226,7 @@
   let deviceStore = false;
   if (FETCH_FN) {
     $('linkIn').placeholder = 'Paste a Pinterest or image link…';
-    document.querySelector('#linkPop .hint').textContent = 'Tip: copy a link and press Ctrl/⌘ + V anywhere on the board.';
+    document.querySelector('#linkPop .hint').textContent = 'Tip: copy a link, then press Ctrl/⌘ + V, or press and hold the board.';
   }
   const persist = list => { if (deviceStore) list.forEach(it => idb.putItem(it).catch(() => {})); };
 
@@ -265,8 +265,11 @@
 
   /* ---------- view: pan & zoom ---------- */
   function stageRect() { return stage.getBoundingClientRect(); }
+  let laidScale = 0;
   function applyView() {
-    world.style.transform = `translate(${view.x}px,${view.y}px) scale(${view.s})`;
+    world.style.transform = `translate(${view.x}px,${view.y}px)`;
+    // Zoom resizes the tiles themselves (no bitmap scaling), so images stay sharp at every zoom level.
+    if (view.s !== laidScale) { laidScale = view.s; placed().forEach(it => { const el = tiles.get(it.id); if (el) styleTile(el, it); }); }
     const bs = 24 * view.s;
     stage.style.backgroundSize = bs + 'px ' + bs + 'px';
     stage.style.backgroundPosition = view.x + 'px ' + view.y + 'px';
@@ -302,8 +305,9 @@
 
   /* ---------- render ---------- */
   function styleTile(el, it) {
-    el.style.transform = `translate(${it.x}px,${it.y}px)`;
-    el.style.width = it.dw + 'px'; el.style.height = it.dh + 'px';
+    const k = view.s;
+    el.style.transform = `translate(${it.x * k}px,${it.y * k}px)`;
+    el.style.width = it.dw * k + 'px'; el.style.height = it.dh * k + 'px';
     el.style.zIndex = String(it.z || 0);
     const nr = (it.w || 1) / (it.h || 1), tr = it.dw / it.dh;
     el.firstChild.style.objectFit = Math.abs(Math.log(nr / tr)) > 0.03 ? 'contain' : 'cover';
@@ -446,16 +450,17 @@
     const url = URL.createObjectURL(file);
     try {
       const img = await loadImg(url);
-      const w = img.naturalWidth, h = img.naturalHeight, MAX = 2800;
+      const w = img.naturalWidth, h = img.naturalHeight, MAX = 4096;
       if (file.type === 'image/gif' && file.size < 19e6) return { blob: file, w, h };
-      if (OK_TYPES.includes(file.type) && file.size < 6e6 && Math.max(w, h) <= MAX) return { blob: file, w, h };
+      if (OK_TYPES.includes(file.type) && file.size < 15e6 && Math.max(w, h) <= MAX) return { blob: file, w, h };
       const s = Math.min(1, MAX / Math.max(w, h));
       const cw = Math.round(w * s), ch = Math.round(h * s);
       const c = document.createElement('canvas'); c.width = cw; c.height = ch;
-      c.getContext('2d').drawImage(img, 0, 0, cw, ch);
+      const cx = c.getContext('2d'); cx.imageSmoothingQuality = 'high';
+      cx.drawImage(img, 0, 0, cw, ch);
       const type = file.type === 'image/png' ? 'image/png' : 'image/jpeg';
-      let blob = await new Promise(r => c.toBlob(r, type, 0.9));
-      if (blob && blob.size > 8e6) blob = await new Promise(r => c.toBlob(r, 'image/jpeg', 0.88));
+      let blob = await new Promise(r => c.toBlob(r, type, 0.95));
+      if (blob && blob.size > 18e6) blob = await new Promise(r => c.toBlob(r, 'image/jpeg', 0.9));
       if (!blob) throw new Error('encode');
       return { blob, w: cw, h: ch };
     } finally { URL.revokeObjectURL(url); }
@@ -520,14 +525,45 @@
     if (e.target === $('linkIn')) return;
     const ae = document.activeElement;
     if (ae && (/INPUT|TEXTAREA/.test(ae.tagName) || ae.isContentEditable)) return;
-    const text = (cd.getData('text/plain') || '').trim();
-    if (/^(https?:\/\/|www\.)\S+$/i.test(text) && canEdit()) { e.preventDefault(); addFromLink(text); }
+    const u = extractUrl(cd.getData('text/plain') || '');
+    if (u && canEdit()) { e.preventDefault(); addFromLink(u); }
   });
 
   /* ---------- add from link ---------- */
+  function extractUrl(text) {
+    const m = (text || '').match(/https?:\/\/[^\s<>"']+|www\.[^\s<>"']+/i);
+    return m ? m[0].replace(/[),.;]+$/, '') : '';
+  }
+  let lastPasted = '';
+  // Reads the clipboard (needs a tap/press): an image is added directly, a link is fetched.
+  async function pasteFromClipboard(skipSame) {
+    if (!canEdit()) return false;
+    try {
+      const cb = navigator.clipboard;
+      if (cb && cb.read) {
+        const list = await cb.read();
+        for (const ci of list) {
+          const t = ci.types.find(x => x.startsWith('image/'));
+          if (t) { const b = await ci.getType(t); addFiles([new File([b], 'paste', { type: t })]); return true; }
+        }
+        for (const ci of list) {
+          if (!ci.types.includes('text/plain')) continue;
+          const u = extractUrl(await (await ci.getType('text/plain')).text());
+          if (u && !(skipSame && u === lastPasted)) { addFromLink(u); return true; }
+        }
+        return false;
+      }
+      if (cb && cb.readText) {
+        const u = extractUrl(await cb.readText());
+        if (u && !(skipSame && u === lastPasted)) { addFromLink(u); return true; }
+      }
+    } catch (e) { /* clipboard blocked or empty: caller falls back */ }
+    return false;
+  }
   function closeLink() { $('linkPop').hidden = true; $('linkBtn').classList.remove('on'); }
-  $('linkBtn').onclick = () => {
+  $('linkBtn').onclick = async () => {
     if (!$('linkPop').hidden) { closeLink(); return; }
+    if (await pasteFromClipboard(true)) return;   // a copied link/image goes straight in
     $('linkPop').hidden = false; $('linkBtn').classList.add('on');
     $('linkIn').value = ''; setTimeout(() => $('linkIn').focus(), 30);
   };
@@ -537,7 +573,7 @@
     closeLink(); addFromLink(v);
   };
   async function addFromLink(raw) {
-    let url = raw.trim();
+    let url = raw.trim(); lastPasted = url;
     if (!/^https?:\/\//i.test(url)) url = 'https://' + url;
     if (FETCH_FN) {
       toast('Loading image from link…', 20000);
@@ -562,7 +598,7 @@
       const img = await loadImg(url, true);
       const c = document.createElement('canvas'); c.width = img.naturalWidth; c.height = img.naturalHeight;
       c.getContext('2d').drawImage(img, 0, 0);
-      const blob = await new Promise(r => c.toBlob(r, 'image/jpeg', 0.92));
+      const blob = await new Promise(r => c.toBlob(r, 'image/jpeg', 0.95));
       if (!blob) throw new Error('encode');
       await addFiles([new File([blob], 'link.jpg', { type: 'image/jpeg' })], url);
     } catch (e) {
@@ -762,7 +798,7 @@
         ? { type: 'move', ids, sx: p.x, sy: p.y, starts: snapshotStarts(ids), moved: false, tapId: id, tapAction }
         : { type: 'pan', sx: p.x, sy: p.y, v0: { ...view }, moved: false, tapId: id, tapAction };
     } else {
-      gesture = { type: 'pan', sx: p.x, sy: p.y, v0: { ...view }, moved: false, bg: true };
+      gesture = { type: 'pan', sx: p.x, sy: p.y, v0: { ...view }, moved: false, bg: true, t0: Date.now(), pt: e.pointerType };
       stage.classList.add('panning');
     }
   });
@@ -880,7 +916,13 @@
         const it = byId(g.tapId); if (it) { $('viewerImg').src = srcOf(it); $('viewer').classList.add('show'); }
         lastTap = { id: null, t: 0 };
       } else lastTap = { id: g.tapId, t: now };
-    } else if (g.bg) clearAll();
+    } else if (g.bg) {
+      // Press and hold on the empty board (touch/pen) = paste from the clipboard.
+      if (g.pt !== 'mouse' && Date.now() - g.t0 > 500) {
+        pasteFromClipboard(false).then(ok => { if (!ok) toast('Nothing to paste. Copy an image or a link first.'); });
+      }
+      clearAll();
+    }
   }
   stage.addEventListener('pointerup', pointerEnd);
   stage.addEventListener('pointercancel', pointerEnd);
