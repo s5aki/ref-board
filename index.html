@@ -200,6 +200,7 @@
 <input type="file" id="fileIn" accept="image/*" multiple hidden>
 <div id="viewer"><img id="viewerImg" alt=""></div>
 <div id="toast"></div>
+<textarea id="pasteSink" aria-hidden="true" tabindex="-1" inputmode="none" autocomplete="off" style="position:fixed;left:0;top:0;width:1px;height:1px;opacity:0;pointer-events:none;font-size:16px;border:0;padding:0;resize:none"></textarea>
 
 <script>
 (() => {
@@ -546,12 +547,14 @@
   let pasteSeen = 0;
   document.addEventListener('paste', e => {
     pasteSeen = Date.now();
+    const sink = $('pasteSink'), inSink = e.target === sink;
+    if (inSink) { e.preventDefault(); setTimeout(() => { sink.value = ''; sink.blur(); }, 0); }
     const cd = e.clipboardData; if (!cd) return;
     const files = [...cd.items].filter(i => i.kind === 'file' && i.type.startsWith('image/')).map(i => i.getAsFile()).filter(Boolean);
     if (files.length) { e.preventDefault(); closeLink(); addFiles(files); return; }
     if (e.target === $('linkIn')) return;
     const ae = document.activeElement;
-    if (ae && (/INPUT|TEXTAREA/.test(ae.tagName) || ae.isContentEditable)) return;
+    if (!inSink && ae && (/INPUT|TEXTAREA/.test(ae.tagName) || ae.isContentEditable)) return;
     const u = extractUrl(cd.getData('text/plain') || '');
     if (u && canEdit()) { e.preventDefault(); addFromLink(u); }
   });
@@ -977,14 +980,17 @@
   /* ---------- keyboard shortcuts (Ctrl on Windows, ⌘ on Mac/iPad) ---------- */
   document.addEventListener('keydown', e => {
     const ae = document.activeElement;
-    const typing = ae && (/INPUT|TEXTAREA|SELECT/.test(ae.tagName) || ae.isContentEditable);
+    const typing = ae && ae.id !== 'pasteSink' && (/INPUT|TEXTAREA|SELECT/.test(ae.tagName) || ae.isContentEditable);
     if (e.key === 'Escape') { $('viewer').classList.remove('show'); closeLink(); clearAll(); return; }
     if (typing) return;
     const mod = e.ctrlKey || e.metaKey, k = (e.key || '').toLowerCase();
     if (mod && !e.altKey && k === 'v' && !e.shiftKey) {
       // Fallback: if the browser sends no paste event, read the clipboard directly.
+      // Safari only fires a real paste event into an editable field, and reading the clipboard
+      // directly shows its "Paste" bubble. So route the keystroke into a hidden field first.
+      const sink = $('pasteSink'); sink.value = ''; sink.focus({ preventScroll: true });
       const t = Date.now();
-      setTimeout(() => { if (pasteSeen < t) pasteFromClipboard(false); }, 250);
+      setTimeout(() => { if (pasteSeen < t) { sink.blur(); pasteFromClipboard(false); } }, 400);
     }
     if (mod && !e.altKey) {
       if (k === 'a') { e.preventDefault(); setSelection(placed().map(it => it.id)); }
