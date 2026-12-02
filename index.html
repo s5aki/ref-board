@@ -79,7 +79,20 @@
   #selDel svg{width:12px;height:12px}
   #selDel::before{content:"";position:absolute;inset:-10px}
   #selDel.armed{background:var(--danger);color:#fff;padding:0 9px}
-  #sel.ro #selHandle,#sel.ro #selDel{display:none}
+  #sel.ro #selHandle,#sel.ro #selDel,#sel.ro #selMove{display:none}
+  /* Move handle: sits just below the selection so small images are easy to drag on a phone */
+  #selMove{position:absolute;left:50%;top:calc(100% + 10px);transform:translateX(-50%);width:34px;height:20px;border-radius:10px;
+    display:flex;align-items:center;justify-content:center;pointer-events:auto;cursor:move;touch-action:none;
+    background:rgba(255,255,255,.78);color:var(--sel);border:1px solid rgba(37,99,235,.35);box-shadow:0 1px 2px rgba(0,0,0,.12)}
+  #selMove svg{width:13px;height:13px}
+  #selMove::before{content:"";position:absolute;inset:-10px -8px}
+  #sel.flip #selMove{top:auto;bottom:calc(100% + 10px)}
+  /* Tiny selections: keep resize/delete outside the image so a drag on the image always moves it */
+  #sel.small #selHandle{right:-24px;bottom:-24px}
+  #sel.small #selHandle::before{inset:-6px}
+  #sel.small #selDel{right:-26px;top:-26px}
+  #sel.small #selDel::before{inset:-6px}
+  #sel.small.flip #selDel{top:auto;bottom:-26px;right:auto;left:-26px}
 
   #box{position:absolute;border:1px solid var(--sel);background:rgba(37,99,235,.08);pointer-events:none;display:none;z-index:3}
   .guide{position:absolute;background:var(--sel);opacity:.7;pointer-events:none;display:none;z-index:2}
@@ -191,7 +204,7 @@
     <button class="btn" id="pickBtn" title="Select multiple images">
       <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="3" width="7" height="7" rx="1.5"/><rect x="3" y="14" width="7" height="7" rx="1.5"/><path d="M14.5 17.5l2 2 4-4.5"/></svg>
       <span class="lbl">Select</span></button>
-    <button class="btn" id="gapBtn" title="Add spacing between new images">
+    <button class="btn" id="gapBtn" title="Add spacing between new images" hidden>
       <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="7.5" height="16" rx="1.5"/><rect x="13.5" y="4" width="7.5" height="16" rx="1.5"/></svg>
       <span class="lbl">Spacing</span></button>
     <button class="btn" id="linkBtn" title="Add from link">
@@ -249,6 +262,7 @@
   <div id="sel">
     <button id="selDel" aria-label="Delete"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round"><path d="M6 6l12 12M18 6L6 18"/></svg></button>
     <div id="selHandle" title="Resize"></div>
+    <div id="selMove" title="Move"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3v18M3 12h18M9 6l3-3 3 3M9 18l3 3 3-3M6 9l-3 3 3 3M18 9l3 3-3 3"/></svg></div>
   </div>
   <div id="empty" hidden><div>
     <div class="ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="18" height="18" rx="3"/><circle cx="9" cy="9" r="1.8"/><path d="M21 15l-5-5L5 21"/></svg></div>
@@ -352,7 +366,10 @@
   function srcOf(it) { return it.asset ? '/_blob/' + it.asset : it.url; }
   function byId(id) { return items.find(x => x.id === id); }
   function placed() { return items.filter(it => typeof it.x === 'number'); }
-  function gap() { return gapOn ? 8 : 0; }
+  // "Spacing" (gap between new images) is switched off for now. Set SPACING_FEATURE = true to bring the button back;
+  // the saved on/off choice is kept untouched.
+  const SPACING_FEATURE = false;
+  function gap() { return SPACING_FEATURE && gapOn ? 8 : 0; }
   function maxZ() { return items.reduce((m, it) => Math.max(m, it.z || 0), 0); }
   function selItems() { return selected.map(byId).filter(it => it && typeof it.x === 'number'); }
   function plural(n, w) { return n + ' ' + w + (n === 1 ? '' : 's'); }
@@ -371,8 +388,8 @@
   window.addEventListener('orientationchange', () => { _sr = null; });
   if (window.ResizeObserver) new ResizeObserver(() => { _sr = null; }).observe(stage);
   let laidScale = 0;
-  const inView = (it, m) => {
-    const k = view.s, r = stageRect(), x = it.x * k + view.x, y = it.y * k + view.y;
+  const inView = (it, m, k = view.s) => {
+    const r = stageRect(), x = it.x * k + view.x, y = it.y * k + view.y;
     return x < r.width + m && y < r.height + m && x + it.dw * k > -m && y + it.dh * k > -m;
   };
   let staleTiles = false, flushT = 0, dotScale = 0;
@@ -380,7 +397,8 @@
     const k = view.s; let left = 0;
     placed().forEach(it => {
       const el = tiles.get(it.id); if (!el || el._k === k) return;
-      if (visibleOnly && !inView(it, 200)) { left++; return; }
+      // on screen now (drawn at its old size) or after the zoom: update right away
+      if (visibleOnly && !inView(it, 200) && !(el._k && inView(it, 200, el._k))) { left++; return; }
       styleTile(el, it);
     });
     staleTiles = left > 0;
@@ -504,7 +522,7 @@
   function render() {
     $('count').textContent = items.length ? plural(items.length, 'image') : '';
     ['addBtn', 'linkBtn', 'emptyAdd'].forEach(k => $(k).hidden = !canEdit());
-    $('gapBtn').classList.toggle('on', gapOn);
+    $('gapBtn').classList.toggle('on', gapOn); $('gapBtn').hidden = !SPACING_FEATURE;
     $('pickBtn').classList.toggle('on', multiMode);
     $('empty').hidden = !!items.length || mode === 'loading';
     selected = selected.filter(id => byId(id));
@@ -539,6 +557,9 @@
     sel.style.top = (b.y * view.s + view.y) + 'px';
     sel.style.width = (b.w * view.s) + 'px';
     sel.style.height = (b.h * view.s) + 'px';
+    const sw = b.w * view.s, sh = b.h * view.s, sb = b.y * view.s + view.y + sh;
+    sel.classList.toggle('small', Math.min(sw, sh) < 64);
+    sel.classList.toggle('flip', sb > stageRect().height - 96);   // near the bottom: put the move handle above
   }
   function setSelection(ids) {
     const changed = ids.length !== selected.length || ids.some((id, i) => id !== selected[i]);
@@ -993,10 +1014,14 @@
     const p = local(e);
     const tileEl = e.target.closest('.tile');
     const onHandle = !!e.target.closest('#selHandle');
+    const onMove = !!e.target.closest('#selMove');
     const additive = multiMode || e.shiftKey || e.ctrlKey || e.metaKey;
 
-    if (sideBtn || (!tileEl && !onHandle && e.button !== 1 && (e.shiftKey || multiMode))) {
+    if (sideBtn || (!tileEl && !onHandle && !onMove && e.button !== 1 && (e.shiftKey || multiMode))) {
       gesture = { type: 'box', sx: p.x, sy: p.y, moved: false, base: (e.shiftKey || multiMode) ? selected.slice() : [] };
+    } else if (onMove && canEdit() && selected.length) {
+      const ids = selItems().map(it => it.id);
+      gesture = { type: 'move', ids, sx: p.x, sy: p.y, starts: snapshotStarts(ids), moved: false };
     } else if (onHandle && canEdit() && selected.length) {
       const ids = selItems().map(it => it.id);
       gesture = { type: 'resize', ids, sx: p.x, sy: p.y, starts: snapshotStarts(ids), b0: bbox(selItems()), moved: false };
