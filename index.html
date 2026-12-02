@@ -57,7 +57,9 @@
   /* canvas */
   #stage{flex:1;min-height:0;position:relative;overflow:hidden;touch-action:none;cursor:default;
     user-select:none;-webkit-user-select:none;-webkit-touch-callout:none;
-    background-image:radial-gradient(var(--dot) 1px,transparent 1.2px);background-size:24px 24px}
+    contain:layout paint}
+  #dots{position:absolute;left:calc(var(--bs,24px)*-1);top:calc(var(--bs,24px)*-1);right:calc(var(--bs,24px)*-1);bottom:calc(var(--bs,24px)*-1);
+    pointer-events:none;background-image:radial-gradient(var(--dot) 1px,transparent 1.2px);background-size:var(--bs,24px) var(--bs,24px)}
   #stage.panning{cursor:grabbing}
   #world{position:absolute;left:0;top:0}
   .tile{position:absolute;cursor:grab;background:var(--hover);overflow:hidden;
@@ -121,21 +123,30 @@
   #syncPop .hint{font-size:12px;font-weight:400;color:var(--muted);margin:8px 2px 0}
   #syncBtn.ok::after,#syncBtn.err::after,#syncBtn.busy::after{content:"";width:7px;height:7px;border-radius:50%;margin-left:2px;background:#3a9d5d}
   #syncBtn.err::after{background:#d4533b}#syncBtn.busy::after{background:#c9a227}
-  #music{position:fixed;left:10px;top:58px;z-index:9;width:min(280px,calc(100vw - 20px));max-height:calc(100vh - 130px);
-    transition:transform .28s cubic-bezier(.2,.8,.2,1),opacity .28s;
+  #music{position:fixed;left:0;top:0;z-index:9;width:min(280px,calc(100vw - 20px));max-height:calc(100vh - 130px);
+    transform:translate3d(10px,58px,0);touch-action:none;cursor:grab;
+    transition:transform .34s cubic-bezier(.22,1,.36,1),opacity .2s;
     display:flex;flex-direction:column;gap:8px;background:var(--surface);border:1px solid var(--line);border-radius:12px;
-    padding:10px;box-shadow:var(--shadow);font-size:13px}
+    padding:10px;box-shadow:var(--shadow);font-size:13px;-webkit-user-select:none;user-select:none}
   #music[hidden]{display:none}
-  #music .mhead{display:flex;align-items:center;gap:2px;min-width:0;cursor:grab;touch-action:none;user-select:none;-webkit-user-select:none}
-  #music.drag{transition:none;cursor:grabbing;opacity:.96}
+  #music .mhead{display:flex;align-items:center;gap:2px;min-width:0;min-height:34px}
+  #music.drag{transition:none;cursor:grabbing;will-change:transform}
+  #music.edge{opacity:.6}
+  #music.away{visibility:hidden;pointer-events:none;transition:transform .34s cubic-bezier(.22,1,.36,1),visibility 0s .34s}
+  #music.snap{transition:none}
+  #music input,#music #mRes{cursor:auto;-webkit-user-select:text;user-select:text}
+  #music.cmd .mvid iframe{pointer-events:none}
   #music.drag .mvid{pointer-events:none}
-  #music .grip{width:28px;height:4px;border-radius:2px;background:var(--line);margin:-4px auto 2px;flex:none}
+  #music .grip{width:32px;height:4px;border-radius:2px;background:var(--line);margin:-2px auto -2px;flex:none}
   #music .mhead b{flex:1;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-weight:600;padding-left:2px}
   #music .mhead .btn,#music .mctl .btn{width:30px;height:30px}
   #music .mvid{aspect-ratio:16/9;border-radius:8px;overflow:hidden;background:#000;flex:none}
   #music .mvid iframe,#music .mvid > div{width:100%;height:100%;display:block;border:0}
   #music .mctl{display:flex;justify-content:center;gap:6px}
   #mForm{display:flex;gap:6px}
+  .mr.cur{background:var(--hover)}.mr.cur .t{font-weight:700}
+  .mr .n{width:18px;flex:none;text-align:center;color:var(--muted);font-size:11px}
+  #mQ.on{background:var(--hover)}
   #mForm #mLib{width:var(--h);height:var(--h);flex:none}
   #mRes .mset{display:flex;flex-direction:column;gap:6px;padding:2px 6px}
   #mRes .mset input{height:34px;font:inherit;font-size:16px;border:1px solid var(--line);border-radius:8px;padding:0 8px;background:var(--bg);color:var(--ink)}
@@ -144,7 +155,7 @@
   #mIn{flex:1;min-width:0;height:var(--h);font:inherit;font-size:16px;color:var(--ink);background:var(--bg);border:1px solid var(--line);
     border-radius:var(--r);padding:0 10px;outline:none;-webkit-appearance:none}
   #mIn:focus{border-color:var(--muted)}
-  #mRes{overflow:auto;min-height:0;flex:1;max-height:220px;-webkit-overflow-scrolling:touch;margin:0 -4px}
+  #mRes{touch-action:pan-y;overflow:auto;overscroll-behavior:contain;min-height:0;flex:1;max-height:220px;-webkit-overflow-scrolling:touch;margin:0 -4px}
   #mRes .mhint{color:var(--muted);font-size:12px;padding:2px 6px}
   .mr{display:flex;gap:9px;padding:5px 4px;border-radius:8px;cursor:pointer;align-items:center}
   .mr:hover{background:var(--hover)}
@@ -152,11 +163,11 @@
   .mr .t{font-weight:500;line-height:1.3;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
   .mr .c{color:var(--muted);font-size:11.5px;margin-top:2px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
   .mr > div{min-width:0}
-  #music.away{opacity:0;pointer-events:none}
   #musicTab.right{left:auto;right:0;border-left:1px solid var(--line);border-right:0;border-radius:12px 0 0 12px}
+  #musicTab{opacity:0;pointer-events:none;transition:opacity .22s .18s}
+  #musicTab.show{opacity:1;pointer-events:auto}
   #musicTab{position:fixed;left:0;top:70px;z-index:9;width:30px;height:54px;padding:0;border:1px solid var(--line);border-left:0;
     border-radius:0 12px 12px 0;background:var(--surface);color:var(--ink);box-shadow:var(--shadow);display:grid;place-items:center;cursor:pointer;touch-action:pan-y}
-  #musicTab[hidden]{display:none}
   #musicTab svg{width:15px;height:15px}
   #music.mini{display:grid;grid-template-columns:96px 1fr;grid-template-areas:"vid head" "vid ctl";width:min(300px,calc(100vw - 20px));gap:4px 10px;padding:8px}
   #music.mini .mvid{grid-area:vid;align-self:center}
@@ -214,7 +225,7 @@
   <div class="hint" id="syncHint"></div>
 </div>
 
-<button id="musicTab" hidden title="Show music"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M9 18V5l11-2v13"/><circle cx="6" cy="18" r="3"/><circle cx="17" cy="16" r="3"/></svg></button>
+<button id="musicTab" title="Show music" tabindex="-1"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M9 18V5l11-2v13"/><circle cx="6" cy="18" r="3"/><circle cx="17" cy="16" r="3"/></svg></button>
 <div id="music" hidden>
   <div class="grip" aria-hidden="true"></div>
   <div class="mhead"><b id="mTitle">Music</b>
@@ -224,13 +235,15 @@
   <div class="mctl">
     <button class="btn icon" id="mPrev" title="Previous"><svg viewBox="0 0 24 24" fill="currentColor"><path d="M6 5h2v14H6zM20 5v14l-10-7z"/></svg></button>
     <button class="btn icon" id="mPlay" title="Play/Pause"><svg id="mPlayIc" viewBox="0 0 24 24" fill="currentColor"><path d="M7 5v14l12-7z"/></svg></button>
+    <button class="btn icon" id="mQ" title="Up next"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round"><path d="M4 6h12M4 12h12M4 18h8"/><path d="M18 11v7M14.5 14.5h7" /></svg></button>
     <button class="btn icon" id="mNext" title="Next"><svg viewBox="0 0 24 24" fill="currentColor"><path d="M16 5h2v14h-2zM4 5v14l10-7z"/></svg></button>
   </div>
-  <form id="mForm"><button class="btn icon" type="button" id="mLib" title="My YouTube playlists"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 6h11M4 12h11M4 18h7"/><path d="M17 14v6l4-3z" fill="currentColor"/></svg></button><input id="mIn" type="search" placeholder="Search or paste Mix link" autocomplete="off" autocapitalize="off" spellcheck="false" enterkeyhint="search"><button class="btn primary" type="submit">Search</button></form>
+  <form id="mForm"><button class="btn icon" type="button" id="mLib" title="My YouTube playlists"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 6h11M4 12h11M4 18h7"/><path d="M17 14v6l4-3z" fill="currentColor"/></svg></button><input id="mIn" type="search" placeholder="Search or paste" autocomplete="off" autocapitalize="off" spellcheck="false" enterkeyhint="search"><button class="btn primary" type="submit">Search</button></form>
   <div id="mRes"><div class="mhint">Search a song, or paste a YouTube video, playlist or Mix link. Playing a song continues with a Mix of similar songs. The list button opens your own YouTube playlists.</div></div>
 </div>
 
 <main id="stage">
+  <div id="dots"></div>
   <div id="world"></div>
   <div id="box"></div><div class="guide" id="gx"></div><div class="guide" id="gy"></div>
   <div id="sel">
@@ -351,23 +364,53 @@
   const overlaps = (a, b) => a.x < b.x + b.dw - 0.5 && a.x + a.dw > b.x + 0.5 && a.y < b.y + b.dh - 0.5 && a.y + a.dh > b.y + 0.5;
 
   /* ---------- view: pan & zoom ---------- */
-  function stageRect() { return stage.getBoundingClientRect(); }
+  // Cached: reading the rect while tiles are being restyled would force a layout every time.
+  let _sr = null;
+  function stageRect() { return _sr || (_sr = stage.getBoundingClientRect()); }
+  window.addEventListener('resize', () => { _sr = null; });
+  window.addEventListener('orientationchange', () => { _sr = null; });
+  if (window.ResizeObserver) new ResizeObserver(() => { _sr = null; }).observe(stage);
   let laidScale = 0;
+  const inView = (it, m) => {
+    const k = view.s, r = stageRect(), x = it.x * k + view.x, y = it.y * k + view.y;
+    return x < r.width + m && y < r.height + m && x + it.dw * k > -m && y + it.dh * k > -m;
+  };
+  let staleTiles = false, flushT = 0, dotScale = 0;
+  function restyleStale(visibleOnly) {
+    const k = view.s; let left = 0;
+    placed().forEach(it => {
+      const el = tiles.get(it.id); if (!el || el._k === k) return;
+      if (visibleOnly && !inView(it, 200)) { left++; return; }
+      styleTile(el, it);
+    });
+    staleTiles = left > 0;
+  }
   function applyView() {
     world.style.transform = `translate(${view.x}px,${view.y}px)`;
     // Zoom resizes the tiles themselves (no bitmap scaling), so images stay sharp at every zoom level.
-    if (view.s !== laidScale) { laidScale = view.s; placed().forEach(it => { const el = tiles.get(it.id); if (el) styleTile(el, it); }); }
+    // Only tiles near the screen are restyled right away; the rest follow when things are idle.
+    if (view.s !== laidScale) { laidScale = view.s; staleTiles = true; restyleStale(true); }
+    else if (staleTiles) restyleStale(true);
+    if (staleTiles) { clearTimeout(flushT); flushT = setTimeout(() => restyleStale(false), 160); }
     const bs = 24 * view.s;
-    stage.style.backgroundSize = bs + 'px ' + bs + 'px';
-    stage.style.backgroundPosition = view.x + 'px ' + view.y + 'px';
-    $('zoomPct').textContent = Math.round(view.s * 100) + '%';
+    if (dotScale !== view.s) { dotScale = view.s; dotsEl.style.setProperty('--bs', bs + 'px'); }
+    dotsEl.style.transform = `translate3d(${((view.x % bs) + bs) % bs}px,${((view.y % bs) + bs) % bs}px,0)`;
+    const pct = Math.round(view.s * 100); if (pct !== lastPct) { lastPct = pct; zoomPctEl.textContent = pct + '%'; }
     updateSel();
+    srcSoon();
   }
+  const dotsEl = $('dots'), zoomPctEl = $('zoomPct'); let lastPct = -1;
   function zoomAt(px, py, f) {
     const ns = clamp(view.s * f, 0.05, 8);
     view.x = px - (px - view.x) * ns / view.s;
     view.y = py - (py - view.y) * ns / view.s;
     view.s = ns; applyView();
+  }
+  // wheel / trackpad zoom: many events per frame are merged into one update
+  let zq = null, zraf = 0;
+  function zoomQueued(px, py, f) {
+    if (zq) { zq.f *= f; zq.px = px; zq.py = py; } else zq = { px, py, f };
+    if (!zraf) zraf = requestAnimationFrame(() => { zraf = 0; const q = zq; zq = null; if (q) zoomAt(q.px, q.py, q.f); });
   }
   function viewH() { return stageRect().height - 56; }
   function zoomCenter(f) { const r = stageRect(); zoomAt(r.width / 2, viewH() / 2, f); }
@@ -393,11 +436,70 @@
   /* ---------- render ---------- */
   function styleTile(el, it) {
     const k = view.s;
+    el._k = k;
     el.style.transform = `translate(${it.x * k}px,${it.y * k}px)`;
-    el.style.width = it.dw * k + 'px'; el.style.height = it.dh * k + 'px';
-    el.style.zIndex = String(it.z || 0);
+    const w = it.dw * k + 'px', h = it.dh * k + 'px';
+    if (el._w !== w) { el._w = w; el.style.width = w; }
+    if (el._h !== h) { el._h = h; el.style.height = h; }
+    const z = it.z || 0; if (el._z !== z) { el._z = z; el.style.zIndex = String(z); }
     const nr = (it.w || 1) / (it.h || 1), tr = it.dw / it.dh;
-    el.firstChild.style.objectFit = Math.abs(Math.log(nr / tr)) > 0.03 ? 'contain' : 'cover';
+    const fit = Math.abs(Math.log(nr / tr)) > 0.03 ? 'contain' : 'cover';
+    if (el._fit !== fit) { el._fit = fit; el.firstChild.style.objectFit = fit; }
+  }
+  // Memory: big photos are shown from a small preview unless they are large on screen right now.
+  let srcT = 0;
+  function srcSoon() { clearTimeout(srcT); srcT = setTimeout(srcPass, 180); }
+  function srcPass() {
+    const dpr = Math.min(devicePixelRatio || 1, 2);
+    placed().forEach(it => {
+      if (!it.turl) return;
+      const el = tiles.get(it.id); if (!el) return;
+      const px = Math.max(it.dw, it.dh) * view.s * dpr, on = inView(it, 100);
+      const wantFull = on && (px > 1100 || (el._full && px > 800));
+      if (wantFull === !!el._full) return;
+      if (!wantFull) { el._full = false; if (el.firstChild.getAttribute('src') !== it.turl) el.firstChild.src = it.turl; return; }
+      fullQ.push([it, el]);
+    });
+    pumpFull();
+  }
+  // Full-size photos are decoded off-screen first, one at a time, so zooming in never stutters.
+  const fullQ = []; let fullBusy = false;
+  async function pumpFull() {
+    if (fullBusy) return; fullBusy = true;
+    while (fullQ.length) {
+      const [it, el] = fullQ.shift();
+      if (!el.isConnected || el._full) continue;
+      const u = srcOf(it), im = new Image(); im.src = u;
+      try { await im.decode(); } catch (_) {}
+      if (el.isConnected && byId(it.id) === it) { el._full = true; el.firstChild.src = u; }
+      await new Promise(r => setTimeout(r, 30));
+    }
+    fullBusy = false;
+  }
+  let thumbQ = Promise.resolve();
+  function makeThumb(it, blob) {   // serial, off the critical path
+    if (!deviceStore || !blob || it.turl || Math.max(it.w || 0, it.h || 0) <= 1500 || typeof createImageBitmap !== 'function') return;
+    thumbQ = thumbQ.then(async () => {
+      try {
+        if (byId(it.id) !== it) return;
+        let t = await idb.getBlob('t:' + it.id).catch(() => null);
+        if (!t) {
+          const land = (it.w || 1) >= (it.h || 1);
+          const bmp = await createImageBitmap(blob, land ? { resizeWidth: 1280, resizeQuality: 'medium' } : { resizeHeight: 1280, resizeQuality: 'medium' });
+          const c = document.createElement('canvas'); c.width = bmp.width; c.height = bmp.height;
+          c.getContext('2d').drawImage(bmp, 0, 0); bmp.close && bmp.close();
+          t = await new Promise(r => c.toBlob(r, 'image/jpeg', 0.86)); c.width = c.height = 0;
+          if (t) await idb.putBlob('t:' + it.id, t).catch(() => {});
+        }
+        if (t && byId(it.id) === it) {
+          it.turl = URL.createObjectURL(t);
+          const el = tiles.get(it.id);
+          if (el && !el._full) el.firstChild.src = it.turl;
+          srcSoon();
+        }
+      } catch (e) { /* no preview: full image keeps being used */ }
+      await new Promise(r => setTimeout(r, 40));
+    });
   }
   function render() {
     $('count').textContent = items.length ? plural(items.length, 'image') : '';
@@ -416,13 +518,13 @@
         const img = document.createElement('img'); img.alt = ''; img.draggable = false; img.decoding = 'async';
         el.appendChild(img); world.appendChild(el); tiles.set(it.id, el);
       }
-      const src = srcOf(it);
+      const src = (it.turl && !el._full) ? it.turl : srcOf(it);
       if (el.firstChild.getAttribute('src') !== src) el.firstChild.src = src;
       styleTile(el, it);
       el.classList.toggle('picked', showPicked && pickSet.has(it.id));
     });
     tiles.forEach((el, id) => { if (!seen.has(id)) { el.remove(); tiles.delete(id); } });
-    updateSel();
+    updateSel(); srcSoon();
   }
   function renderSome(list) { list.forEach(it => { const el = tiles.get(it.id); if (el) styleTile(el, it); }); updateSel(); }
   function updateSel() {
@@ -584,7 +686,7 @@
           await ref.set(rec);
         } else {
           it = Object.assign({ id: 'l' + Date.now().toString(36) + Math.random().toString(36).slice(2, 8), url: URL.createObjectURL(blob) }, rec);
-          touch(it); items.push(it); batch.push(it); render();
+          touch(it); items.push(it); batch.push(it); render(); makeThumb(it, blob);
           if (deviceStore) { try { await idb.putBlob(it.id, blob); await idb.putItem(it); kick(); } catch (e) {} }
         }
         last = rc; added.push(clone(it));
@@ -1048,19 +1150,27 @@
   stage.addEventListener('contextmenu', e => e.preventDefault());
 
   let cmdHeld = false;
-  document.addEventListener('keydown', e => { if (e.key === 'Meta' || e.key === 'Control') cmdHeld = true; }, true);
-  document.addEventListener('keyup', e => { if (e.key === 'Meta' || e.key === 'Control') cmdHeld = false; }, true);
-  window.addEventListener('blur', () => { cmdHeld = false; });
+  const setCmd = on => { if (cmdHeld !== on) { cmdHeld = on; document.getElementById('music').classList.toggle('cmd', on); } };
+  document.addEventListener('keydown', e => { if (e.key === 'Meta' || e.key === 'Control') setCmd(true); }, true);
+  document.addEventListener('keyup', e => { if (e.key === 'Meta' || e.key === 'Control') setCmd(false); }, true);
+  // The YouTube player is an iframe: once it has focus, the page stops receiving key presses. Take focus back.
+  window.addEventListener('blur', () => {
+    setCmd(false);
+    setTimeout(() => { const a = document.activeElement; if (a && a.tagName === 'IFRAME') { a.blur(); window.focus(); } }, 0);
+  });
+  // ⌘/Ctrl + scroll zooms the board from anywhere on the page (also over the music window), and never page-zooms.
+  window.addEventListener('wheel', e => {
+    if (!(e.ctrlKey || e.metaKey || cmdHeld)) return;
+    e.preventDefault(); e.stopPropagation();
+    const r = stageRect(), px = clamp(e.clientX - r.left, 0, r.width), py = clamp(e.clientY - r.top, 0, r.height);
+    const dy = e.deltaMode === 1 ? e.deltaY * 33 : e.deltaY;
+    if (dy) zoomQueued(px, py, Math.abs(dy) >= 40 ? (dy > 0 ? 1 / 1.15 : 1.15) : Math.exp(-dy * 0.01));
+  }, { passive: false, capture: true });
   stage.addEventListener('wheel', e => {
     e.preventDefault();
     const p = local(e);
     const mouseWheel = e.deltaMode === 1 || (e.deltaX === 0 && Math.abs(e.deltaY) >= 40 && Number.isInteger(e.deltaY));
-    if (e.ctrlKey || e.metaKey || cmdHeld) {
-      // ⌘/Ctrl + scroll: up = zoom in, down = zoom out. One mouse notch = one even step; trackpads stay smooth.
-      const dy = e.deltaMode === 1 ? e.deltaY * 33 : e.deltaY;
-      if (dy) zoomAt(p.x, p.y, Math.abs(dy) >= 40 ? (dy > 0 ? 1 / 1.15 : 1.15) : Math.exp(-dy * 0.01));
-    }
-    else if (mouseWheel) zoomAt(p.x, p.y, e.deltaY > 0 ? 1 / 1.15 : 1.15);
+    if (mouseWheel) zoomQueued(p.x, p.y, e.deltaY > 0 ? 1 / 1.15 : 1.15);
     else { view.x -= e.deltaX; view.y -= e.deltaY; applyView(); }
   }, { passive: false });
 
@@ -1138,19 +1248,19 @@
         ytPlayer = new YT.Player('ytPlayer', {
           width: '100%', height: '100%',
           playerVars: { playsinline: 1, rel: 0, modestbranding: 1 },
-          events: { onReady: () => res(ytPlayer), onStateChange: ytState, onError: ytError },
+          events: { onReady: () => res(ytPlayer), onStateChange: e => ytState(e), onError: ytError },
         });
       };
       const sc = document.createElement('script'); sc.src = 'https://www.youtube.com/iframe_api'; document.head.appendChild(sc);
     });
     return ytReady;
   }
-  function ytState(e) {
+  let ytState = function (e) {
     const playing = e.data === 1 || e.data === 3;
     $('mPlayIc').innerHTML = playing ? '<path d="M7 5h4v14H7zM13 5h4v14h-4z"/>' : '<path d="M7 5v14l12-7z"/>';
     if (e.data === 1) mixFallback = '';
     try { const d = ytPlayer.getVideoData(); if (d && d.title) { $('mTitle').textContent = d.title; if (e.data === 1) nameSaved(d.title, d.video_id); } } catch (_) {}
-  }
+  };
   function ytError(e) {
     if (mixFallback) { const id = mixFallback; mixFallback = ''; ytPlayer.loadVideoById(id); return; }   // Mix not available: play the song alone
     toast(e.data === 101 || e.data === 150 ? 'This one can’t play outside YouTube. Skipping.' : 'Can’t play this. Skipping.');
@@ -1158,11 +1268,11 @@
   }
   async function playVideo(id) {
     const p = await loadYT(); mixFallback = id;
-    p.loadPlaylist({ list: 'RD' + id, listType: 'playlist', index: 0 });   // song + YouTube's Mix of similar songs
+    queueNew = true; p.loadPlaylist({ list: 'RD' + id, listType: 'playlist', index: 0 });   // song + YouTube's Mix of similar songs
   }
   async function playList(list, v) {
     const p = await loadYT(); mixFallback = '';
-    p.loadPlaylist({ list, listType: 'playlist', index: 0 });
+    queueNew = true; p.loadPlaylist({ list, listType: 'playlist', index: 0 });
   }
   function ytLink(text) {
     let u; try { u = new URL(/^https?:/i.test(text) ? text : 'https://' + text); } catch (_) { return null; }
@@ -1177,7 +1287,7 @@
   }
   function esc(t) { return String(t || '').replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c])); }
   async function musicSearch(q) {
-    const box = $('mRes'); box.innerHTML = '<div class="mhint">Searching…</div>';
+    leaveQueue(); const box = $('mRes'); box.innerHTML = '<div class="mhint">Searching…</div>';
     try {
       const r = await fetch(YT_FN + '?q=' + encodeURIComponent(q)); const j = await r.json();
       if (!j.items || !j.items.length) { box.innerHTML = '<div class="mhint">No results.</div>'; return; }
@@ -1200,89 +1310,152 @@
     if (l) { if (l.list) { saveLink(l.list); playList(l.list, l.v); } else playVideo(l.v); $('mIn').value = ''; $('mIn').blur(); return; }
     $('mIn').blur(); musicSearch(q);
   };
-  // Floating window. Drag the top bar anywhere; drag it past the left/right edge to hide it.
-  // Hidden = slid off that side with a small tab left on the edge. Music keeps playing.
-  let mPos = null, mSide = 'left';
+  // Floating window, moved only with transform (cheap, no layout). Grab it anywhere that is not a control,
+  // and drag it past the left/right edge to hide it. Music keeps playing while hidden.
+  const mEl = $('music'), tabEl = $('musicTab');
+  let mPos = null, mSide = 'left', mAway = false;
   try { mPos = JSON.parse(localStorage.getItem('rb_mpos') || 'null'); } catch (_) {}
   const topMin = () => ($('stage').getBoundingClientRect().top || 52) + 6;
+  const mW = () => mEl.offsetWidth, mH = () => mEl.offsetHeight;
   function mClamp(x, y) {
-    const m = $('music'), w = m.offsetWidth, h = m.offsetHeight;
-    return { x: Math.min(Math.max(6, x), innerWidth - w - 6), y: Math.min(Math.max(topMin(), y), Math.max(topMin(), innerHeight - Math.min(h, 120) - 6)) };
+    return { x: Math.min(Math.max(6, x), Math.max(6, innerWidth - mW() - 6)), y: Math.min(Math.max(topMin(), y), Math.max(topMin(), innerHeight - Math.min(mH(), 120) - 6)) };
   }
-  function mPlace() {
-    const m = $('music'); if (m.hidden) return;
-    const p = mClamp(mPos ? mPos.x : 10, mPos ? mPos.y : topMin());
-    m.style.left = p.x + 'px'; m.style.top = p.y + 'px';
-  }
+  const mTo = (x, y) => { mEl.style.transform = 'translate3d(' + Math.round(x) + 'px,' + Math.round(y) + 'px,0)'; };
+  const offX = side => side === 'left' ? -(mW() + 24) : innerWidth + 24;
+  function mRest() { const p = mClamp(mPos ? mPos.x : 10, mPos ? mPos.y : topMin()); mPos = p; return p; }
+  function mPlace() { if (mEl.hidden) return; const p = mRest(); mTo(p.x, p.y); }
+  function noAnim(fn) { mEl.classList.add('snap'); fn(); void mEl.offsetWidth; mEl.classList.remove('snap'); }
   function musicAway(on, side) {
-    const m = $('music'), tab = $('musicTab');
+    if (on === mAway && !side) return;
     if (on) {
-      mSide = side || (m.getBoundingClientRect().left + m.offsetWidth / 2 > innerWidth / 2 ? 'right' : 'left');
-      const r = m.getBoundingClientRect();
-      m.style.transform = 'translateX(' + (mSide === 'left' ? -(r.right + 16) : innerWidth - r.left + 16) + 'px)';
-      tab.classList.toggle('right', mSide === 'right');
-      tab.style.top = Math.min(Math.max(topMin(), r.top + 12), innerHeight - 70) + 'px';
-      $('mIn').blur();
-    } else m.style.transform = '';
-    m.classList.toggle('away', on); tab.hidden = !on;
+      const r = mEl.getBoundingClientRect();
+      mSide = side || (r.left + r.width / 2 > innerWidth / 2 ? 'right' : 'left');
+      const rest = mClamp(mSide === 'left' ? 6 : innerWidth, r.top);
+      mPos = rest; mAway = true;
+      mEl.classList.remove('edge'); mEl.classList.add('away');
+      mTo(offX(mSide), r.top);                       // slide out from where it is now
+      tabEl.classList.toggle('right', mSide === 'right');
+      tabEl.style.top = Math.min(Math.max(topMin(), rest.y + 12), innerHeight - 70) + 'px';
+      tabEl.classList.add('show'); $('mIn').blur();
+      try { localStorage.setItem('rb_mpos', JSON.stringify(mPos)); } catch (_) {}
+    } else {
+      const p = mRest(); mAway = false;
+      tabEl.classList.remove('show');
+      noAnim(() => { mEl.classList.remove('away'); mTo(offX(mSide), p.y); });   // start just outside the edge
+      requestAnimationFrame(() => mTo(p.x, p.y));                               // then glide in
+    }
   }
   (() => {
-    const head = $('music').querySelector('.mhead'), grip = $('music').querySelector('.grip');
-    let d = null;
-    const down = e => {
-      if (e.target.closest('button') || $('music').classList.contains('away')) return;
-      const r = $('music').getBoundingClientRect();
-      d = { id: e.pointerId, dx: e.clientX - r.left, dy: e.clientY - r.top, moved: false, sx: e.clientX, sy: e.clientY };
-      e.currentTarget.setPointerCapture(e.pointerId);
-    };
-    const move = e => {
-      if (!d || e.pointerId !== d.id) return;
-      if (!d.moved && Math.hypot(e.clientX - d.sx, e.clientY - d.sy) < 4) return;
-      d.moved = true; const m = $('music'); m.classList.add('drag');
-      const y = Math.min(Math.max(topMin(), e.clientY - d.dy), innerHeight - 60);
-      m.style.left = (e.clientX - d.dx) + 'px'; m.style.top = y + 'px';   // free to go past the edges while dragging
-    };
-    const up = e => {
-      if (!d || e.pointerId !== d.id) return;
-      const m = $('music'), moved = d.moved; d = null; m.classList.remove('drag');
-      if (!moved) return;
-      const r = m.getBoundingClientRect(), w = r.width;
-      const outL = r.left < -w * 0.3 || e.clientX < 12, outR = r.right > innerWidth + w * 0.3 || e.clientX > innerWidth - 12;
-      if (outL || outR) {
-        // park it at that edge, then slide it away; the tab brings it back to the same spot
-        mPos = mClamp(outL ? 6 : innerWidth, r.top);
-        m.style.left = mPos.x + 'px'; m.style.top = mPos.y + 'px';
-        musicAway(true, outL ? 'left' : 'right');
-      } else { mPos = mClamp(r.left, r.top); m.style.left = mPos.x + 'px'; m.style.top = mPos.y + 'px'; }
-      try { localStorage.setItem('rb_mpos', JSON.stringify(mPos)); } catch (_) {}
-    };
-    [head, grip].forEach(el => {
-      el.addEventListener('pointerdown', down); el.addEventListener('pointermove', move);
-      el.addEventListener('pointerup', up); el.addEventListener('pointercancel', up);
+    let d = null, raf = 0, last = null;
+    const interactive = t => t.closest('button,input,a,#mRes,iframe,.mr,form');
+    mEl.addEventListener('pointerdown', e => {
+      if (mAway || e.button > 0 || interactive(e.target)) return;
+      const r = mEl.getBoundingClientRect();
+      d = { id: e.pointerId, dx: e.clientX - r.left, dy: e.clientY - r.top, sx: e.clientX, sy: e.clientY, moved: false, vx: 0, t: performance.now(), x: e.clientX };
+      mEl.setPointerCapture(e.pointerId);
     });
-    window.addEventListener('resize', () => { if (!$('music').classList.contains('away')) mPlace(); });
+    mEl.addEventListener('pointermove', e => {
+      if (!d || e.pointerId !== d.id) return;
+      if (!d.moved) { if (Math.hypot(e.clientX - d.sx, e.clientY - d.sy) < 4) return; d.moved = true; mEl.classList.add('drag'); }
+      const now = performance.now(), dt = now - d.t;
+      if (dt > 0) { d.vx = d.vx * 0.6 + ((e.clientX - d.x) / dt) * 0.4; d.t = now; d.x = e.clientX; }
+      last = { x: e.clientX - d.dx, y: Math.min(Math.max(topMin(), e.clientY - d.dy), innerHeight - 60), cx: e.clientX };
+      if (!raf) raf = requestAnimationFrame(() => {
+        raf = 0; if (!last) return; mTo(last.x, last.y);
+        const w = mW(); mEl.classList.toggle('edge', last.x < -w * 0.25 || last.x + w > innerWidth + w * 0.25 || last.cx < 14 || last.cx > innerWidth - 14);
+      });
+    });
+    const end = e => {
+      if (!d || e.pointerId !== d.id) return;
+      const moved = d.moved, vx = d.vx; d = null;
+      if (raf) { cancelAnimationFrame(raf); raf = 0; }
+      mEl.classList.remove('drag', 'edge');
+      if (!moved || !last) return;
+      const w = mW(), L = last; last = null;
+      const outL = L.x < -w * 0.3 || L.cx < 12 || (vx < -0.9 && L.x < innerWidth * 0.35);
+      const outR = L.x + w > innerWidth + w * 0.3 || L.cx > innerWidth - 12 || (vx > 0.9 && L.x + w > innerWidth * 0.65);
+      if (outL || outR) {
+        mEl.style.transform = 'translate3d(' + Math.round(L.x) + 'px,' + Math.round(L.y) + 'px,0)';
+        void mEl.offsetWidth; musicAway(true, outL ? 'left' : 'right');
+      } else {
+        mPos = mClamp(L.x, L.y); mTo(mPos.x, mPos.y);   // animates back in if it was dropped past the edge
+        try { localStorage.setItem('rb_mpos', JSON.stringify(mPos)); } catch (_) {}
+      }
+    };
+    mEl.addEventListener('pointerup', end); mEl.addEventListener('pointercancel', end);
+    let rz = 0;
+    window.addEventListener('resize', () => { clearTimeout(rz); rz = setTimeout(() => { if (mEl.hidden) return; if (mAway) { noAnim(() => mTo(offX(mSide), mRest().y)); } else mPlace(); }, 120); });
   })();
   $('musicBtn').onclick = () => {
-    const m = $('music');
-    if (m.hidden) { m.hidden = false; musicAway(false); mPlace(); $('musicBtn').classList.add('on'); loadYT(); initGsi(); }
-    else musicAway(!m.classList.contains('away'));
+    if (mEl.hidden) { mEl.hidden = false; mAway = false; mEl.classList.remove('away'); tabEl.classList.remove('show'); noAnim(mPlace); $('musicBtn').classList.add('on'); loadYT(); initGsi(); }
+    else musicAway(!mAway);
   };
   $('mMin').onclick = () => musicAway(true);
-  $('musicTab').onclick = () => musicAway(false);
-  $('mClose').onclick = () => { try { ytPlayer && ytPlayer.pauseVideo(); } catch (_) {} $('music').hidden = true; musicAway(false); $('musicTab').hidden = true; $('musicBtn').classList.remove('on'); };
-  // Swipe left on the panel hides it; swipe right on the tab brings it back.
-  function onSwipe(el, dir, fn) {
+  tabEl.onclick = () => musicAway(false);
+  $('mClose').onclick = () => {
+    try { ytPlayer && ytPlayer.pauseVideo(); } catch (_) {}
+    mAway = false; mEl.hidden = true; mEl.classList.remove('away'); tabEl.classList.remove('show'); $('musicBtn').classList.remove('on');
+  };
+  // Swipe on the edge tab toward the screen brings the window back.
+  (() => {
     let sx = 0, sy = 0, on = false;
-    el.addEventListener('pointerdown', e => { if (e.target.closest('input')) return; sx = e.clientX; sy = e.clientY; on = true; });
-    el.addEventListener('pointerup', e => {
+    tabEl.addEventListener('pointerdown', e => { sx = e.clientX; sy = e.clientY; on = true; });
+    tabEl.addEventListener('pointerup', e => {
       if (!on) return; on = false;
       const dx = e.clientX - sx, dy = e.clientY - sy;
-      if (Math.abs(dx) > 50 && Math.abs(dx) > 2 * Math.abs(dy) && Math.sign(dx) === dir) fn();
+      if (Math.abs(dx) > 40 && Math.abs(dx) > 2 * Math.abs(dy) && Math.sign(dx) === (mSide === 'left' ? 1 : -1)) musicAway(false);
     });
-    el.addEventListener('pointercancel', () => { on = false; });
+    tabEl.addEventListener('pointercancel', () => { on = false; });
+  })();
+
+  /* ---- up next (queue) ---- */
+  const titleCache = new Map();   // video id -> { t, c }
+  let qOn = false, qIds = [];
+  function leaveQueue() { qOn = false; $('mQ').classList.remove('on'); }
+  async function fillTitles(ids) {
+    const need = ids.filter(id => !titleCache.has(id));
+    for (let i = 0; i < need.length; i += 50) {
+      const part = need.slice(i, i + 50);
+      try {
+        const r = await fetch(YT_FN + '?ids=' + part.join(',')); const j = await r.json();
+        part.forEach(id => titleCache.set(id, (j.titles && j.titles[id]) || { t: '', c: '' }));
+      } catch (_) { return; }
+      if (!qOn) return;
+      part.forEach(id => { const row = $('mRes').querySelector('[data-vid="' + id + '"]'); const c = titleCache.get(id); if (row && c && c.t) { row.querySelector('.t').textContent = c.t; row.querySelector('.c').textContent = c.c; } });
+    }
   }
-  onSwipe($('musicTab'), 1, () => { if (mSide === 'left') musicAway(false); });
-  onSwipe($('musicTab'), -1, () => { if (mSide === 'right') musicAway(false); });
+  function markQueue() {
+    if (!qOn || !ytPlayer || !ytPlayer.getPlaylistIndex) return;
+    let i = -1; try { i = ytPlayer.getPlaylistIndex(); } catch (_) {}
+    const rows = $('mRes').querySelectorAll('.mr[data-i]');
+    rows.forEach(r => r.classList.toggle('cur', +r.dataset.i === i));
+    const cur = $('mRes').querySelector('.mr.cur'); if (cur) cur.scrollIntoView({ block: 'nearest' });
+  }
+  function showQueue() {
+    qOn = true; $('mQ').classList.add('on');
+    const box = $('mRes'); box.innerHTML = '';
+    let ids = []; try { ids = (ytPlayer && ytPlayer.getPlaylist && ytPlayer.getPlaylist()) || []; } catch (_) {}
+    qIds = ids;
+    if (ids.length < 2) { box.innerHTML = '<div class="mhint">The queue shows up here when a playlist or Mix is playing.</div>'; return; }
+    const frag = document.createDocumentFragment();
+    ids.forEach((id, i) => {
+      const c = titleCache.get(id);
+      const row = document.createElement('div'); row.className = 'mr'; row.dataset.i = i; row.dataset.vid = id;
+      row.innerHTML = '<span class="n">' + (i + 1) + '</span><img loading="lazy" decoding="async" src="https://i.ytimg.com/vi/' + id + '/mqdefault.jpg" alt=""><div><div class="t">' + esc(c && c.t || 'Loading…') + '</div><div class="c">' + esc(c && c.c || '') + '</div></div>';
+      row.onclick = () => { try { ytPlayer.playVideoAt(i); } catch (_) {} };
+      frag.appendChild(row);
+    });
+    box.appendChild(frag); markQueue(); fillTitles(ids);
+  }
+  $('mQ').onclick = () => { if (qOn) { leaveQueue(); $('mRes').innerHTML = '<div class="mhint">Search a song, or paste a YouTube video, playlist or Mix link.</div>'; } else showQueue(); };
+  let queueNew = false;   // a new list just started: open its queue once it is really playing
+  const _ytState = ytState;
+  ytState = function (e) {
+    _ytState(e);
+    if (e.data === 1) {
+      if (queueNew) { queueNew = false; showQueue(); } else if (qOn) { let n = []; try { n = ytPlayer.getPlaylist() || []; } catch (_) {} n.length === qIds.length ? markQueue() : showQueue(); }
+    }
+  };
   $('mPlay').onclick = async () => { const p = await loadYT(); const st = p.getPlayerState(); st === 1 || st === 3 ? p.pauseVideo() : p.playVideo(); };
   $('mPrev').onclick = () => { try { ytPlayer.previousVideo(); } catch (_) {} };
   $('mNext').onclick = () => { try { ytPlayer.nextVideo(); } catch (_) {} };
@@ -1385,6 +1558,7 @@
     };
   }
   function openLibrary() {   // tap handler: saved links + your YouTube playlists
+    leaveQueue();
     if (tokenOk()) { showLibrary(); return; }
     const box = $('mRes'); box.innerHTML = ''; renderSaved(box);
     if (!savedLinks.length) box.insertAdjacentHTML('beforeend', '<div class="mhint">Paste a Mix or playlist link in the box above. It plays and is saved here.</div>');
@@ -1443,7 +1617,7 @@
     if (!ids.length) { toast('Nothing playable in this list'); return; }
     const p = await loadYT(); mixFallback = '';
     $('mTitle').textContent = title;
-    p.loadPlaylist(ids.slice(0, 150), 0);
+    queueNew = true; p.loadPlaylist(ids.slice(0, 150), 0);
   }
   async function playMine(id, title) {
     try {
@@ -1484,7 +1658,8 @@
     if (st === 'ok') lastSync = Date.now();
     renderSyncPop();
   }
-  function kick(ms = 700) { if (!boardKey || !deviceStore) return; clearTimeout(syncTimer); syncTimer = setTimeout(runSync, ms); }
+  let needPush = true, idlePolls = 0;
+  function kick(ms = 700) { if (!boardKey || !deviceStore) return; if (ms) { needPush = true; idlePolls = 0; } clearTimeout(syncTimer); syncTimer = setTimeout(runSync, ms); }
   async function api(body) {
     const r = await fetch(SYNC_FN, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(Object.assign({ board: boardKey }, body)) });
     if (!r.ok) throw new Error('sync http ' + r.status);
@@ -1494,14 +1669,15 @@
     if (!boardKey || !deviceStore) return;
     if (syncing) { syncAgain = true; return; }
     syncing = true; setSync('busy');
-    try { await syncOnce(); setSync('ok'); }
-    catch (e) { console.warn(e); setSync('err'); }
+    try { const act = await syncOnce(); idlePolls = act ? 0 : idlePolls + 1; setSync('ok'); }
+    catch (e) { console.warn(e); needPush = true; setSync('err'); }
     syncing = false;
     if (syncAgain) { syncAgain = false; kick(300); }
   }
   async function syncOnce() {
     // 1) push local changes (new images upload first, then the small record)
-    const recs = ((await idb.allItems()) || []).filter(r => r.dirty);
+    const recs = needPush ? ((await idb.allItems()) || []).filter(r => r.dirty) : [];
+    needPush = false;
     const batch = [];
     for (const r of recs) {
       if (r.del) { batch.push({ id: r.id, deleted: true, u: r.u }); continue; }
@@ -1532,7 +1708,7 @@
       const local = await idb.getItem(row.id);
       if (local && (local.u || 0) >= row.updated_at) { maxSrv = Math.max(maxSrv, row.srv); continue; }
       if (row.deleted) {
-        if (local) { await idb.delItem(row.id); await idb.delBlob(row.id).catch(() => {}); }
+        if (local) { await idb.delItem(row.id); await idb.delBlob(row.id).catch(() => {}); await idb.delBlob('t:' + row.id).catch(() => {}); }
         const m = byId(row.id);
         if (m) { if (m.url && m.url.startsWith('blob:')) URL.revokeObjectURL(m.url); items = items.filter(x => x.id !== row.id); selected = selected.filter(id => id !== row.id); changed = true; }
         maxSrv = Math.max(maxSrv, row.srv); continue;
@@ -1551,11 +1727,12 @@
       if (m) {
         const moving = gesture && gesture.ids && gesture.ids.includes(row.id);
         Object.keys(rec).forEach(k => { if (!moving || !['x', 'y', 'dw', 'dh', 'z'].includes(k)) m[k] = rec[k]; });
-      } else items.push(Object.assign(rec, { url: URL.createObjectURL(blob) }));
+      } else { const ni = Object.assign(rec, { url: URL.createObjectURL(blob) }); items.push(ni); makeThumb(ni, blob); }
       changed = true; maxSrv = Math.max(maxSrv, row.srv);
     }
     if (ok && maxSrv > cursor) { cursor = maxSrv; saveCur(); }
     if (changed) { const first = !didFit && placed().length; render(); if (first) { didFit = true; fitView(); } }
+    return changed || batch.length > 0;
   }
   async function enableSync(key) {
     boardKey = key; cursor = 0;
@@ -1576,10 +1753,13 @@
     $('syncBtn').hidden = false; renderSyncPop();
     if (!boardKey || syncStarted) return;
     syncStarted = true;
-    setInterval(() => { if (!document.hidden) kick(0); }, 6000);
-    document.addEventListener('visibilitychange', () => { if (!document.hidden) kick(0); });
-    window.addEventListener('online', () => kick(0));
-    window.addEventListener('focus', () => kick(0));
+    // quiet boards are checked less and less often (6s up to ~26s); any activity or coming back resets it
+    const loop = () => setTimeout(() => { if (!document.hidden) kick(0); loop(); }, 6000 + Math.min(idlePolls, 10) * 2000);
+    loop();
+    const wake = () => { idlePolls = 0; kick(0); };
+    document.addEventListener('visibilitychange', () => { if (!document.hidden) wake(); });
+    window.addEventListener('online', wake);
+    window.addEventListener('focus', wake);
     kick(0);
   }
   function syncLink() { return location.origin + location.pathname + '#key=' + boardKey; }
@@ -1616,13 +1796,18 @@
     try {
       const recs = await idb.allItems();
       deviceStore = true;
-      const loaded = [];
+      const loaded = [], thumbJobs = [];
       for (const r of recs || []) {
         if (r.del) continue;
         const b = await idb.getBlob(r.id).catch(() => null);
-        if (b) loaded.push(Object.assign({}, r, { url: URL.createObjectURL(b) }));
+        if (!b) continue;
+        const li = Object.assign({}, r, { url: URL.createObjectURL(b) });
+        const t = Math.max(r.w || 0, r.h || 0) > 1500 ? await idb.getBlob('t:' + r.id).catch(() => null) : null;
+        if (t) li.turl = URL.createObjectURL(t); else thumbJobs.push([li, b]);
+        loaded.push(li);
       }
       items = loaded; msg = '';
+      setTimeout(() => thumbJobs.forEach(([it, b]) => makeThumb(it, b)), 600);   // build missing previews after first paint
     } catch (e) { deviceStore = false; }
     showBanner(msg); render(); fitView();
     if (deviceStore) { if (pendingJoin && pendingJoin !== boardKey) { const k = pendingJoin; pendingJoin = ''; await enableSync(k); toast('Joined the synced board'); } else startSync(); }

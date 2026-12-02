@@ -39,8 +39,30 @@ async function viaHtml(q: string) {
   return JSON.parse(m[1]);
 }
 
+// ?ids=a,b,c -> { titles: { id: { t: title, c: channel } } } (YouTube oEmbed, no key). Used for the play queue.
+async function titles(ids: string[]) {
+  const out: Record<string, { t: string; c: string }> = {};
+  let i = 0;
+  const work = async () => {
+    while (i < ids.length) {
+      const id = ids[i++];
+      try {
+        const r = await fetch('https://www.youtube.com/oembed?format=json&url=' + encodeURIComponent('https://www.youtube.com/watch?v=' + id), { headers: { 'user-agent': UA } });
+        if (r.ok) { const j = await r.json(); out[id] = { t: String(j.title || ''), c: String(j.author_name || '') }; }
+      } catch (_) { /* skip */ }
+    }
+  };
+  await Promise.all(Array.from({ length: 10 }, work));
+  return out;
+}
+
 Deno.serve(async (req) => {
   if (req.method === 'OPTIONS') return new Response(null, { status: 204, headers: CORS });
+  const idsParam = new URL(req.url).searchParams.get('ids');
+  if (idsParam) {
+    const ids = idsParam.split(',').filter((x) => /^[\w-]{6,20}$/.test(x)).slice(0, 50);
+    return new Response(JSON.stringify({ ok: true, titles: await titles(ids) }), { headers: { ...CORS, 'content-type': 'application/json', 'cache-control': 'public, max-age=86400' } });
+  }
   const q = (new URL(req.url).searchParams.get('q') || '').trim().slice(0, 200);
   if (!q) return json({ error: 'missing q' }, 400);
   for (const get of [viaApi, viaHtml]) {
