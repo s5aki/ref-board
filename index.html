@@ -226,7 +226,7 @@
     <button class="btn icon" id="mPlay" title="Play/Pause"><svg id="mPlayIc" viewBox="0 0 24 24" fill="currentColor"><path d="M7 5v14l12-7z"/></svg></button>
     <button class="btn icon" id="mNext" title="Next"><svg viewBox="0 0 24 24" fill="currentColor"><path d="M16 5h2v14h-2zM4 5v14l10-7z"/></svg></button>
   </div>
-  <form id="mForm"><button class="btn icon" type="button" id="mLib" title="My YouTube playlists"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 6h11M4 12h11M4 18h7"/><path d="M17 14v6l4-3z" fill="currentColor"/></svg></button><input id="mIn" type="search" placeholder="Search or paste link" autocomplete="off" autocapitalize="off" spellcheck="false" enterkeyhint="search"><button class="btn primary" type="submit">Search</button></form>
+  <form id="mForm"><button class="btn icon" type="button" id="mLib" title="My YouTube playlists"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 6h11M4 12h11M4 18h7"/><path d="M17 14v6l4-3z" fill="currentColor"/></svg></button><input id="mIn" type="search" placeholder="Search or paste Mix link" autocomplete="off" autocapitalize="off" spellcheck="false" enterkeyhint="search"><button class="btn primary" type="submit">Search</button></form>
   <div id="mRes"><div class="mhint">Search a song, or paste a YouTube video, playlist or Mix link. Playing a song continues with a Mix of similar songs. The list button opens your own YouTube playlists.</div></div>
 </div>
 
@@ -1149,7 +1149,7 @@
     const playing = e.data === 1 || e.data === 3;
     $('mPlayIc').innerHTML = playing ? '<path d="M7 5h4v14H7zM13 5h4v14h-4z"/>' : '<path d="M7 5v14l12-7z"/>';
     if (e.data === 1) mixFallback = '';
-    try { const d = ytPlayer.getVideoData(); if (d && d.title) $('mTitle').textContent = d.title; } catch (_) {}
+    try { const d = ytPlayer.getVideoData(); if (d && d.title) { $('mTitle').textContent = d.title; if (e.data === 1) nameSaved(d.title, d.video_id); } } catch (_) {}
   }
   function ytError(e) {
     if (mixFallback) { const id = mixFallback; mixFallback = ''; ytPlayer.loadVideoById(id); return; }   // Mix not available: play the song alone
@@ -1197,7 +1197,7 @@
     e.preventDefault();
     const q = $('mIn').value.trim(); if (!q) return;
     const l = ytLink(q);
-    if (l) { l.list ? playList(l.list, l.v) : playVideo(l.v); $('mIn').value = ''; $('mIn').blur(); return; }
+    if (l) { if (l.list) { saveLink(l.list); playList(l.list, l.v); } else playVideo(l.v); $('mIn').value = ''; $('mIn').blur(); return; }
     $('mIn').blur(); musicSearch(q);
   };
   // Floating window. Drag the top bar anywhere; drag it past the left/right edge to hide it.
@@ -1338,6 +1338,35 @@
     if (!r.ok) throw new Error('yt ' + r.status);
     return r.json();
   }
+  // Saved Mix / playlist links (pasted once, kept on this device)
+  let savedLinks = [], curSaved = '';
+  try { savedLinks = JSON.parse(localStorage.getItem('rb_ytsaved') || '[]'); } catch (_) {}
+  const storeSaved = () => { try { localStorage.setItem('rb_ytsaved', JSON.stringify(savedLinks)); } catch (_) {} };
+  function saveLink(list) {
+    curSaved = list;
+    const old = savedLinks.find(x => x.list === list);
+    if (old) { old.t = Date.now(); }
+    else { savedLinks.unshift({ list, title: '', v: '', t: Date.now() }); toast('Saved to your list'); }
+    savedLinks.sort((a, b) => b.t - a.t); storeSaved();
+  }
+  function nameSaved(title, vid) {   // name a new saved link after the first song it plays
+    const it = curSaved && savedLinks.find(x => x.list === curSaved);
+    if (it && !it.title) { it.title = title; it.v = vid || ''; storeSaved(); }
+  }
+  function playSaved(it) { curSaved = it.list; it.t = Date.now(); storeSaved(); $('mTitle').textContent = it.title || 'Mix'; playList(it.list); }
+  function renderSaved(box) {
+    if (!savedLinks.length) return;
+    const h = document.createElement('div'); h.className = 'mhint'; h.textContent = 'Saved'; h.style.fontWeight = '600'; box.appendChild(h);
+    savedLinks.forEach(it => {
+      const isMix = /^RD/.test(it.list);
+      const row = libRow(it.title ? (isMix ? 'Mix · ' : '') + it.title : (isMix ? 'YouTube Mix' : 'Playlist'),
+        isMix ? 'Mix (made by YouTube)' : 'Playlist link', it.v ? 'https://i.ytimg.com/vi/' + it.v + '/mqdefault.jpg' : '', () => playSaved(it));
+      const del = document.createElement('button'); del.className = 'btn icon'; del.title = 'Remove'; del.style.cssText = 'width:28px;height:28px;flex:none;margin-left:auto';
+      del.innerHTML = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M7 7l10 10M17 7L7 17"/></svg>';
+      del.onclick = ev => { ev.stopPropagation(); savedLinks = savedLinks.filter(x => x !== it); storeSaved(); row.remove(); if (!savedLinks.length) h.remove(); };
+      row.appendChild(del); box.appendChild(row);
+    });
+  }
   function libRow(title, sub, thumb, fn) {
     const row = document.createElement('div'); row.className = 'mr';
     row.innerHTML = (thumb ? '<img loading="lazy" src="' + esc(thumb) + '" alt="">' : '<img alt="">') + '<div><div class="t">' + esc(title) + '</div><div class="c">' + esc(sub) + '</div></div>';
@@ -1352,17 +1381,24 @@
       const v = $('gcidIn').value.trim();
       if (!/\.apps\.googleusercontent\.com$/.test(v)) { toast('That doesn’t look like a Client ID'); return; }
       try { localStorage.setItem('rb_gcid', v); } catch (_) {}
-      gClient = null; openLibrary();
+      gClient = null; signInFlow();
     };
   }
-  function openLibrary() {   // tap handler
+  function openLibrary() {   // tap handler: saved links + your YouTube playlists
+    if (tokenOk()) { showLibrary(); return; }
+    const box = $('mRes'); box.innerHTML = ''; renderSaved(box);
+    if (!savedLinks.length) box.insertAdjacentHTML('beforeend', '<div class="mhint">Paste a Mix or playlist link in the box above. It plays and is saved here.</div>');
+    if (gcid()) box.appendChild(libRow('Your YouTube playlists', 'Sign in with Google', '', signInFlow));
+    box.scrollTop = 0;
+  }
+  function signInFlow() {   // tap handler
     if (!gcid()) { showSetup(); return; }
     if (tokenOk()) { showLibrary(); return; }
     if (!gClient) {
       $('mRes').innerHTML = '<div class="mhint">Getting sign-in ready…</div>';
       initGsi().then(ok => {
         $('mRes').innerHTML = ok ? '' : '<div class="mhint">Couldn’t load Google sign-in. Check your connection.</div>';
-        if (ok) { const b = document.createElement('button'); b.className = 'btn primary'; b.style.margin = '4px 6px'; b.textContent = 'Sign in with Google'; b.onclick = openLibrary; $('mRes').appendChild(b); }
+        if (ok) { const b = document.createElement('button'); b.className = 'btn primary'; b.style.margin = '4px 6px'; b.textContent = 'Sign in with Google'; b.onclick = signInFlow; $('mRes').appendChild(b); }
       });
       return;
     }
@@ -1381,7 +1417,8 @@
         const j = await yt('playlists?part=snippet,contentDetails,status&mine=true&maxResults=50' + (page ? '&pageToken=' + page : ''));
         lists = lists.concat(j.items || []); page = j.nextPageToken || '';
       } while (page && lists.length < 200);
-      box.innerHTML = '';
+      box.innerHTML = ''; renderSaved(box);
+      if (savedLinks.length) { const h = document.createElement('div'); h.className = 'mhint'; h.textContent = 'Your YouTube'; h.style.cssText = 'font-weight:600;margin-top:6px'; box.appendChild(h); }
       box.appendChild(libRow('Liked videos', 'Your likes', '', () => playLiked()));
       lists.forEach(p => {
         const th = p.snippet.thumbnails && (p.snippet.thumbnails.medium || p.snippet.thumbnails.default);
