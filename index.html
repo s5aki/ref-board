@@ -122,17 +122,25 @@
   #syncBtn.ok::after,#syncBtn.err::after,#syncBtn.busy::after{content:"";width:7px;height:7px;border-radius:50%;margin-left:2px;background:#3a9d5d}
   #syncBtn.err::after{background:#d4533b}#syncBtn.busy::after{background:#c9a227}
   #music{position:fixed;left:10px;top:58px;z-index:9;width:min(280px,calc(100vw - 20px));max-height:calc(100vh - 130px);
-    transition:transform .28s cubic-bezier(.2,.8,.2,1),opacity .28s;touch-action:pan-y;
+    transition:transform .28s cubic-bezier(.2,.8,.2,1),opacity .28s;
     display:flex;flex-direction:column;gap:8px;background:var(--surface);border:1px solid var(--line);border-radius:12px;
     padding:10px;box-shadow:var(--shadow);font-size:13px}
   #music[hidden]{display:none}
-  #music .mhead{display:flex;align-items:center;gap:2px;min-width:0}
+  #music .mhead{display:flex;align-items:center;gap:2px;min-width:0;cursor:grab;touch-action:none;user-select:none;-webkit-user-select:none}
+  #music.drag{transition:none;cursor:grabbing;opacity:.96}
+  #music.drag .mvid{pointer-events:none}
+  #music .grip{width:28px;height:4px;border-radius:2px;background:var(--line);margin:-4px auto 2px;flex:none}
   #music .mhead b{flex:1;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-weight:600;padding-left:2px}
   #music .mhead .btn,#music .mctl .btn{width:30px;height:30px}
   #music .mvid{aspect-ratio:16/9;border-radius:8px;overflow:hidden;background:#000;flex:none}
   #music .mvid iframe,#music .mvid > div{width:100%;height:100%;display:block;border:0}
   #music .mctl{display:flex;justify-content:center;gap:6px}
   #mForm{display:flex;gap:6px}
+  #mForm #mLib{width:var(--h);height:var(--h);flex:none}
+  #mRes .mset{display:flex;flex-direction:column;gap:6px;padding:2px 6px}
+  #mRes .mset input{height:34px;font:inherit;font-size:16px;border:1px solid var(--line);border-radius:8px;padding:0 8px;background:var(--bg);color:var(--ink)}
+  #mRes .mset a{color:var(--ink)}
+  #mRes .mlink{color:var(--muted);font-size:12px;padding:8px 6px 2px;cursor:pointer;text-decoration:underline}
   #mIn{flex:1;min-width:0;height:var(--h);font:inherit;font-size:16px;color:var(--ink);background:var(--bg);border:1px solid var(--line);
     border-radius:var(--r);padding:0 10px;outline:none;-webkit-appearance:none}
   #mIn:focus{border-color:var(--muted)}
@@ -144,7 +152,8 @@
   .mr .t{font-weight:500;line-height:1.3;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
   .mr .c{color:var(--muted);font-size:11.5px;margin-top:2px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
   .mr > div{min-width:0}
-  #music.away{transform:translateX(calc(-100% - 16px));opacity:0;pointer-events:none}
+  #music.away{opacity:0;pointer-events:none}
+  #musicTab.right{left:auto;right:0;border-left:1px solid var(--line);border-right:0;border-radius:12px 0 0 12px}
   #musicTab{position:fixed;left:0;top:70px;z-index:9;width:30px;height:54px;padding:0;border:1px solid var(--line);border-left:0;
     border-radius:0 12px 12px 0;background:var(--surface);color:var(--ink);box-shadow:var(--shadow);display:grid;place-items:center;cursor:pointer;touch-action:pan-y}
   #musicTab[hidden]{display:none}
@@ -207,6 +216,7 @@
 
 <button id="musicTab" hidden title="Show music"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M9 18V5l11-2v13"/><circle cx="6" cy="18" r="3"/><circle cx="17" cy="16" r="3"/></svg></button>
 <div id="music" hidden>
+  <div class="grip" aria-hidden="true"></div>
   <div class="mhead"><b id="mTitle">Music</b>
     <button class="btn icon" id="mMin" title="Hide (music keeps playing)"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M15 6l-6 6 6 6"/></svg></button>
     <button class="btn icon" id="mClose" title="Close"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M6 6l12 12M18 6L6 18"/></svg></button></div>
@@ -216,8 +226,8 @@
     <button class="btn icon" id="mPlay" title="Play/Pause"><svg id="mPlayIc" viewBox="0 0 24 24" fill="currentColor"><path d="M7 5v14l12-7z"/></svg></button>
     <button class="btn icon" id="mNext" title="Next"><svg viewBox="0 0 24 24" fill="currentColor"><path d="M16 5h2v14h-2zM4 5v14l10-7z"/></svg></button>
   </div>
-  <form id="mForm"><input id="mIn" type="search" placeholder="Search YouTube or paste a link" autocomplete="off" autocapitalize="off" spellcheck="false" enterkeyhint="search"><button class="btn primary" type="submit">Search</button></form>
-  <div id="mRes"><div class="mhint">Search a song, or paste a YouTube video, playlist or Mix link. Playing a song continues with a Mix of similar songs.</div></div>
+  <form id="mForm"><button class="btn icon" type="button" id="mLib" title="My YouTube playlists"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 6h11M4 12h11M4 18h7"/><path d="M17 14v6l4-3z" fill="currentColor"/></svg></button><input id="mIn" type="search" placeholder="Search or paste link" autocomplete="off" autocapitalize="off" spellcheck="false" enterkeyhint="search"><button class="btn primary" type="submit">Search</button></form>
+  <div id="mRes"><div class="mhint">Search a song, or paste a YouTube video, playlist or Mix link. Playing a song continues with a Mix of similar songs. The list button opens your own YouTube playlists.</div></div>
 </div>
 
 <main id="stage">
@@ -1037,11 +1047,19 @@
   }, true));
   stage.addEventListener('contextmenu', e => e.preventDefault());
 
+  let cmdHeld = false;
+  document.addEventListener('keydown', e => { if (e.key === 'Meta' || e.key === 'Control') cmdHeld = true; }, true);
+  document.addEventListener('keyup', e => { if (e.key === 'Meta' || e.key === 'Control') cmdHeld = false; }, true);
+  window.addEventListener('blur', () => { cmdHeld = false; });
   stage.addEventListener('wheel', e => {
     e.preventDefault();
     const p = local(e);
     const mouseWheel = e.deltaMode === 1 || (e.deltaX === 0 && Math.abs(e.deltaY) >= 40 && Number.isInteger(e.deltaY));
-    if (e.ctrlKey || e.metaKey) zoomAt(p.x, p.y, Math.exp(-e.deltaY * 0.01));
+    if (e.ctrlKey || e.metaKey || cmdHeld) {
+      // ⌘/Ctrl + scroll: up = zoom in, down = zoom out. One mouse notch = one even step; trackpads stay smooth.
+      const dy = e.deltaMode === 1 ? e.deltaY * 33 : e.deltaY;
+      if (dy) zoomAt(p.x, p.y, Math.abs(dy) >= 40 ? (dy > 0 ? 1 / 1.15 : 1.15) : Math.exp(-dy * 0.01));
+    }
     else if (mouseWheel) zoomAt(p.x, p.y, e.deltaY > 0 ? 1 / 1.15 : 1.15);
     else { view.x -= e.deltaX; view.y -= e.deltaY; applyView(); }
   }, { passive: false });
@@ -1182,11 +1200,71 @@
     if (l) { l.list ? playList(l.list, l.v) : playVideo(l.v); $('mIn').value = ''; $('mIn').blur(); return; }
     $('mIn').blur(); musicSearch(q);
   };
-  // Hide = slide the panel off to the left; a small tab stays on the edge. Music keeps playing.
-  function musicAway(on) { $('music').classList.toggle('away', on); $('musicTab').hidden = !on; if (on) $('mIn').blur(); }
+  // Floating window. Drag the top bar anywhere; drag it past the left/right edge to hide it.
+  // Hidden = slid off that side with a small tab left on the edge. Music keeps playing.
+  let mPos = null, mSide = 'left';
+  try { mPos = JSON.parse(localStorage.getItem('rb_mpos') || 'null'); } catch (_) {}
+  const topMin = () => ($('stage').getBoundingClientRect().top || 52) + 6;
+  function mClamp(x, y) {
+    const m = $('music'), w = m.offsetWidth, h = m.offsetHeight;
+    return { x: Math.min(Math.max(6, x), innerWidth - w - 6), y: Math.min(Math.max(topMin(), y), Math.max(topMin(), innerHeight - Math.min(h, 120) - 6)) };
+  }
+  function mPlace() {
+    const m = $('music'); if (m.hidden) return;
+    const p = mClamp(mPos ? mPos.x : 10, mPos ? mPos.y : topMin());
+    m.style.left = p.x + 'px'; m.style.top = p.y + 'px';
+  }
+  function musicAway(on, side) {
+    const m = $('music'), tab = $('musicTab');
+    if (on) {
+      mSide = side || (m.getBoundingClientRect().left + m.offsetWidth / 2 > innerWidth / 2 ? 'right' : 'left');
+      const r = m.getBoundingClientRect();
+      m.style.transform = 'translateX(' + (mSide === 'left' ? -(r.right + 16) : innerWidth - r.left + 16) + 'px)';
+      tab.classList.toggle('right', mSide === 'right');
+      tab.style.top = Math.min(Math.max(topMin(), r.top + 12), innerHeight - 70) + 'px';
+      $('mIn').blur();
+    } else m.style.transform = '';
+    m.classList.toggle('away', on); tab.hidden = !on;
+  }
+  (() => {
+    const head = $('music').querySelector('.mhead'), grip = $('music').querySelector('.grip');
+    let d = null;
+    const down = e => {
+      if (e.target.closest('button') || $('music').classList.contains('away')) return;
+      const r = $('music').getBoundingClientRect();
+      d = { id: e.pointerId, dx: e.clientX - r.left, dy: e.clientY - r.top, moved: false, sx: e.clientX, sy: e.clientY };
+      e.currentTarget.setPointerCapture(e.pointerId);
+    };
+    const move = e => {
+      if (!d || e.pointerId !== d.id) return;
+      if (!d.moved && Math.hypot(e.clientX - d.sx, e.clientY - d.sy) < 4) return;
+      d.moved = true; const m = $('music'); m.classList.add('drag');
+      const y = Math.min(Math.max(topMin(), e.clientY - d.dy), innerHeight - 60);
+      m.style.left = (e.clientX - d.dx) + 'px'; m.style.top = y + 'px';   // free to go past the edges while dragging
+    };
+    const up = e => {
+      if (!d || e.pointerId !== d.id) return;
+      const m = $('music'), moved = d.moved; d = null; m.classList.remove('drag');
+      if (!moved) return;
+      const r = m.getBoundingClientRect(), w = r.width;
+      const outL = r.left < -w * 0.3 || e.clientX < 12, outR = r.right > innerWidth + w * 0.3 || e.clientX > innerWidth - 12;
+      if (outL || outR) {
+        // park it at that edge, then slide it away; the tab brings it back to the same spot
+        mPos = mClamp(outL ? 6 : innerWidth, r.top);
+        m.style.left = mPos.x + 'px'; m.style.top = mPos.y + 'px';
+        musicAway(true, outL ? 'left' : 'right');
+      } else { mPos = mClamp(r.left, r.top); m.style.left = mPos.x + 'px'; m.style.top = mPos.y + 'px'; }
+      try { localStorage.setItem('rb_mpos', JSON.stringify(mPos)); } catch (_) {}
+    };
+    [head, grip].forEach(el => {
+      el.addEventListener('pointerdown', down); el.addEventListener('pointermove', move);
+      el.addEventListener('pointerup', up); el.addEventListener('pointercancel', up);
+    });
+    window.addEventListener('resize', () => { if (!$('music').classList.contains('away')) mPlace(); });
+  })();
   $('musicBtn').onclick = () => {
     const m = $('music');
-    if (m.hidden) { m.hidden = false; musicAway(false); $('musicBtn').classList.add('on'); loadYT(); }
+    if (m.hidden) { m.hidden = false; musicAway(false); mPlace(); $('musicBtn').classList.add('on'); loadYT(); initGsi(); }
     else musicAway(!m.classList.contains('away'));
   };
   $('mMin').onclick = () => musicAway(true);
@@ -1203,11 +1281,156 @@
     });
     el.addEventListener('pointercancel', () => { on = false; });
   }
-  onSwipe($('music'), -1, () => musicAway(true));
-  onSwipe($('musicTab'), 1, () => musicAway(false));
+  onSwipe($('musicTab'), 1, () => { if (mSide === 'left') musicAway(false); });
+  onSwipe($('musicTab'), -1, () => { if (mSide === 'right') musicAway(false); });
   $('mPlay').onclick = async () => { const p = await loadYT(); const st = p.getPlayerState(); st === 1 || st === 3 ? p.pauseVideo() : p.playVideo(); };
   $('mPrev').onclick = () => { try { ytPlayer.previousVideo(); } catch (_) {} };
   $('mNext').onclick = () => { try { ytPlayer.nextVideo(); } catch (_) {} };
+
+
+  /* ---------- your YouTube playlists (Google sign-in, read-only) ---------- */
+  const GOOGLE_CLIENT_ID = '';   // set once after creating the OAuth client; can also be pasted in the app
+  const YT_API = 'https://www.googleapis.com/youtube/v3/';
+  let gToken = null, gClient = null;
+  try { gToken = JSON.parse(localStorage.getItem('rb_gtok') || 'null'); } catch (_) {}
+  const gcid = () => GOOGLE_CLIENT_ID || (() => { try { return localStorage.getItem('rb_gcid') || ''; } catch (_) { return ''; } })();
+  const tokenOk = () => gToken && gToken.exp > Date.now() + 60000;
+  function loadGsi() {
+    if (window.google && google.accounts && google.accounts.oauth2) return Promise.resolve();
+    return new Promise((res, rej) => { const sc = document.createElement('script'); sc.src = 'https://accounts.google.com/gsi/client'; sc.onload = res; sc.onerror = rej; document.head.appendChild(sc); });
+  }
+  // Safari only allows the Google sign-in popup straight from a tap, so the client is prepared
+  // ahead of time and the popup is requested synchronously inside the tap handler.
+  let gWait = null;
+  function initGsi() {
+    if (gClient || !gcid()) return Promise.resolve(!!gClient);
+    return loadGsi().then(() => {
+      gClient = google.accounts.oauth2.initTokenClient({
+        client_id: gcid(), scope: 'https://www.googleapis.com/auth/youtube.readonly',
+        callback: r => {
+          const w = gWait; gWait = null; if (!w) return;
+          if (r && r.access_token) {
+            gToken = { t: r.access_token, exp: Date.now() + (r.expires_in || 3600) * 1000 };
+            try { localStorage.setItem('rb_gtok', JSON.stringify(gToken)); localStorage.setItem('rb_gok', '1'); } catch (_) {}
+            w.res(gToken.t);
+          } else w.rej(new Error((r && r.error) || 'denied'));
+        },
+        error_callback: e => { const w = gWait; gWait = null; if (w) w.rej(new Error((e && e.type) || 'closed')); },
+      });
+      return true;
+    }).catch(() => false);
+  }
+  function signIn() {   // call only from a tap
+    return new Promise((res, rej) => {
+      gWait = { res, rej };
+      let seen = false; try { seen = localStorage.getItem('rb_gok') === '1'; } catch (_) {}
+      gClient.requestAccessToken({ prompt: seen ? '' : 'consent' });
+    });
+  }
+  async function getToken() {
+    if (tokenOk()) return gToken.t;
+    throw new Error('expired');
+  }
+  async function yt(path) {
+    const t = await getToken();
+    const r = await fetch(YT_API + path, { headers: { authorization: 'Bearer ' + t } });
+    if (r.status === 401) { gToken = null; try { localStorage.removeItem('rb_gtok'); } catch (_) {} throw new Error('expired'); }
+    if (!r.ok) throw new Error('yt ' + r.status);
+    return r.json();
+  }
+  function libRow(title, sub, thumb, fn) {
+    const row = document.createElement('div'); row.className = 'mr';
+    row.innerHTML = (thumb ? '<img loading="lazy" src="' + esc(thumb) + '" alt="">' : '<img alt="">') + '<div><div class="t">' + esc(title) + '</div><div class="c">' + esc(sub) + '</div></div>';
+    row.onclick = fn; return row;
+  }
+  function showSetup() {
+    const box = $('mRes');
+    box.innerHTML = '<div class="mset"><div class="mhint" style="padding:0">To see your own playlists, paste your Google Client ID once (one-time setup).</div>' +
+      '<input id="gcidIn" placeholder="…apps.googleusercontent.com" autocomplete="off" autocapitalize="off" spellcheck="false">' +
+      '<button class="btn primary" id="gcidSave">Save &amp; sign in</button></div>';
+    $('gcidSave').onclick = () => {
+      const v = $('gcidIn').value.trim();
+      if (!/\.apps\.googleusercontent\.com$/.test(v)) { toast('That doesn’t look like a Client ID'); return; }
+      try { localStorage.setItem('rb_gcid', v); } catch (_) {}
+      gClient = null; openLibrary();
+    };
+  }
+  function openLibrary() {   // tap handler
+    if (!gcid()) { showSetup(); return; }
+    if (tokenOk()) { showLibrary(); return; }
+    if (!gClient) {
+      $('mRes').innerHTML = '<div class="mhint">Getting sign-in ready…</div>';
+      initGsi().then(ok => {
+        $('mRes').innerHTML = ok ? '' : '<div class="mhint">Couldn’t load Google sign-in. Check your connection.</div>';
+        if (ok) { const b = document.createElement('button'); b.className = 'btn primary'; b.style.margin = '4px 6px'; b.textContent = 'Sign in with Google'; b.onclick = openLibrary; $('mRes').appendChild(b); }
+      });
+      return;
+    }
+    $('mRes').innerHTML = '<div class="mhint">Signing in…</div>';
+    signIn().then(showLibrary, e => {
+      const m = String(e.message || e);
+      $('mRes').innerHTML = '<div class="mhint">' + (/popup|closed|denied|access_denied/.test(m) ? 'Sign-in was cancelled.' : 'Sign-in failed: ' + esc(m)) + '</div>';
+    });
+  }
+  async function showLibrary() {
+    if (!gcid()) { showSetup(); return; }
+    const box = $('mRes'); box.innerHTML = '<div class="mhint">Loading your playlists…</div>';
+    try {
+      let lists = [], page = '';
+      do {
+        const j = await yt('playlists?part=snippet,contentDetails,status&mine=true&maxResults=50' + (page ? '&pageToken=' + page : ''));
+        lists = lists.concat(j.items || []); page = j.nextPageToken || '';
+      } while (page && lists.length < 200);
+      box.innerHTML = '';
+      box.appendChild(libRow('Liked videos', 'Your likes', '', () => playLiked()));
+      lists.forEach(p => {
+        const th = p.snippet.thumbnails && (p.snippet.thumbnails.medium || p.snippet.thumbnails.default);
+        box.appendChild(libRow(p.snippet.title, (p.contentDetails ? p.contentDetails.itemCount + ' videos' : 'Playlist') + (p.status && p.status.privacyStatus === 'private' ? ' · private' : ''), th && th.url, () => playMine(p.id, p.snippet.title)));
+      });
+      if (!lists.length) box.insertAdjacentHTML('beforeend', '<div class="mhint">No playlists on this account.</div>');
+      const out = document.createElement('div'); out.className = 'mlink'; out.textContent = 'Sign out of YouTube';
+      out.onclick = () => {
+        try { if (gToken && window.google) google.accounts.oauth2.revoke(gToken.t, () => {}); } catch (_) {}
+        gToken = null; try { localStorage.removeItem('rb_gtok'); localStorage.removeItem('rb_gok'); } catch (_) {}
+        box.innerHTML = '<div class="mhint">Signed out.</div>';
+      };
+      box.appendChild(out); box.scrollTop = 0;
+    } catch (e) {
+      const m = String(e.message || e);
+      box.innerHTML = '<div class="mhint">' + (/denied|closed|popup|access_denied/.test(m) ? 'Sign-in was cancelled.' : m === 'expired' ? 'Session ended (Google sign-in lasts 1 hour). Tap the list button to continue.' : 'Couldn’t load playlists. ' + esc(m)) + '</div>';
+      if (/invalid_client|unregistered|origin/i.test(m)) showSetup();
+    }
+  }
+  // Play the account's own items as a queue (works for private playlists too; private videos are skipped)
+  async function playIds(ids, title) {
+    if (!ids.length) { toast('Nothing playable in this list'); return; }
+    const p = await loadYT(); mixFallback = '';
+    $('mTitle').textContent = title;
+    p.loadPlaylist(ids.slice(0, 150), 0);
+  }
+  async function playMine(id, title) {
+    try {
+      let ids = [], page = '';
+      do {
+        const j = await yt('playlistItems?part=contentDetails,status&maxResults=50&playlistId=' + id + (page ? '&pageToken=' + page : ''));
+        (j.items || []).forEach(it => { if (!it.status || it.status.privacyStatus !== 'private') ids.push(it.contentDetails.videoId); });
+        page = j.nextPageToken || '';
+      } while (page && ids.length < 150);
+      playIds(ids, title);
+    } catch (e) { toast('Couldn’t open this playlist'); }
+  }
+  async function playLiked() {
+    try {
+      let ids = [], page = '';
+      do {
+        const j = await yt('videos?part=id&myRating=like&maxResults=50' + (page ? '&pageToken=' + page : ''));
+        (j.items || []).forEach(v => ids.push(v.id)); page = j.nextPageToken || '';
+      } while (page && ids.length < 150);
+      playIds(ids, 'Liked videos');
+    } catch (e) { toast('Couldn’t open your likes'); }
+  }
+  $('mLib').onclick = () => openLibrary();
+  // tracks from your own lists: when a sign-in ends mid-play, the queue keeps playing
 
   /* ---------- sync between devices ---------- */
   const SYNC_FN = 'https://vhkmzlgdcbwmgjrhvrsn.supabase.co/functions/v1/board-sync';
